@@ -24,6 +24,24 @@
   }
 }
 
+/* Stretches a small control's tap area to at least 44px tall without changing how it looks. */
+@utility hit-area {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
+}
+
+/* Press feedback: scale 0.98 in 160ms. */
+@utility pressable {
+  transition: transform 160ms var(--ease-app), background-color 160ms var(--ease-app);
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
 /* Respect the phone's "reduce motion" setting. */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBalance, formatRs, formatSigned, parseRupees } from './paisa'
+import { formatBalance, formatNumber, formatRs, formatSigned, parseRupees } from './paisa'
 
 describe('formatRs', () => {
   it('shows whole rupees without decimals', () => {
@@ -71,5 +71,13 @@ describe('parseRupees', () => {
     for (const bad of ['', 'abc', '-50', '1.234', '1e5', '.5', '0', '0.00', '12.3.4']) {
       expect(parseRupees(bad), bad).toBeNull()
     }
+  })
+})
+
+describe('formatNumber', () => {
+  it('shows the number without Rs or sign', () => {
+    expect(formatNumber(3117000)).toBe('31,170')
+    expect(formatNumber(1661750)).toBe('16,617.50')
+    expect(formatNumber(-30000)).toBe('300')
   })
 })

@@ -2,47 +2,11 @@
 // The app's numbers must match its expected results exactly.
 
 import { describe, expect, it } from 'vitest'
-import sample from '../../../design/sample-trip.json'
-import { balancesSum, computeTrip, POOL_ID, type LedgerEntry, type TripInput } from './ledger'
+import { sampleExpected, sampleTripInput as input } from '../../data/sampleTrip'
+import { balancesSum, computeTrip, POOL_ID } from './ledger'
 import { settle } from './settle'
-import { resolveSplit, type Split } from './split'
 
-type SampleSplit =
-  | { mode: 'equal'; members: string[] }
-  | { mode: 'exact'; amounts: Record<string, number> }
-
-function toSplit(split: SampleSplit): Split {
-  if (split.mode === 'equal') return split
-  return {
-    mode: 'exact',
-    amounts: Object.entries(split.amounts).map(([memberId, amount]) => ({ memberId, amount })),
-  }
-}
-
-function toEntry(e: (typeof sample.entries)[number]): LedgerEntry {
-  const split = 'split' in e ? toSplit(e.split as SampleSplit) : null
-  switch (e.type) {
-    case 'expense':
-      return { type: 'expense', amount: e.amount, paidBy: e.paid_by!, shares: resolveSplit(e.amount, split!) }
-    case 'deposit':
-      return { type: 'deposit', amount: e.amount, member: e.member! }
-    case 'pool_spend':
-      return { type: 'pool_spend', amount: e.amount, spentBy: e.spent_by, shares: resolveSplit(e.amount, split!) }
-    case 'handover':
-      return { type: 'handover', amount: e.amount, from: e.from!, to: e.to! }
-    default:
-      throw new Error(`Unknown entry type ${e.type}`)
-  }
-}
-
-const input: TripInput = {
-  memberIds: sample.trip.members.map((m) => m.id),
-  poolEnabled: sample.trip.pool_enabled,
-  creatorId: sample.trip.members[0].id,
-  entries: sample.entries.map(toEntry),
-}
-
-const expected = sample.expected
+const expected = sampleExpected
 
 describe('Swat Trip sample', () => {
   const totals = computeTrip(input)

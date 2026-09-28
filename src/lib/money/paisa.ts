@@ -34,6 +34,15 @@ function formatDigits(absPaisa: Paisa): string {
   return paisa === 0 ? grouped : `${grouped}.${String(paisa).padStart(2, '0')}`
 }
 
+/**
+ * The number without "Rs", for secondary lines like "Paid 31,170, share 16,617.50"
+ * or "you owe 300". Always unsigned; the words around it give the direction.
+ */
+export function formatNumber(amount: Paisa): string {
+  assertPaisa(amount)
+  return formatDigits(Math.abs(amount))
+}
+
 /** "Rs 3,270", "Rs 817.50", "− Rs 450". */
 export function formatRs(amount: Paisa): string {
   assertPaisa(amount)
