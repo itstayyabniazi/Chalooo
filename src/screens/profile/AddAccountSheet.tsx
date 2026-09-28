@@ -54,13 +54,25 @@ function AddAccountForm({ onSaved }: { onSaved: () => void }) {
       <SegmentedControl
         label="Account type"
         value={kind}
-        onChange={setKind}
+        onChange={(k) => {
+          setKind(k)
+          setBankName('') // bank and wallet names share this field; start fresh
+        }}
         options={[
           { value: 'easypaisa', label: 'Easypaisa' },
           { value: 'wallet', label: 'Other wallet' },
           { value: 'bank', label: 'Bank' },
         ]}
       />
+      {kind === 'wallet' && (
+        <TextField
+          label="Wallet name"
+          value={bankName}
+          onChange={(e) => setBankName(e.target.value)}
+          placeholder="JazzCash, SadaPay, NayaPay…"
+          autoCapitalize="words"
+        />
+      )}
       <TextField label="Account title" value={accountTitle} onChange={(e) => setAccountTitle(e.target.value)} autoComplete="name" />
       {kind === 'bank' ? (
         <>

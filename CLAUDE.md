@@ -125,7 +125,7 @@ activity_log      id, trip_id, entry_id, actor_user_id, action, before (jsonb), 
 - Use a client-generated UUID for every entry, so entries created offline sync without duplicates.
 - **Row Level Security on every table.** A user can read and write a trip's data only if they have a `members` row for that trip with their `user_id`. Viewers can read but not write. Only the owner can change members, reset the invite link, or delete the trip.
 - `payment_accounts` are visible to a trip member only when a pending or sent payment exists from them to the account owner.
-- Payment account types (changed by Tayyab on 2026-09-29): **Easypaisa**, **Other wallet** (account title + mobile number, like Easypaisa) and **Bank** (bank name + account number of at least 13 digits, no IBAN).
+- Payment account types (changed by Tayyab on 2026-09-29): **Easypaisa**, **Other wallet** (wallet name + account title + mobile number; the wallet name is stored in `bank_name`) and **Bank** (bank name + account number of at least 13 digits, no IBAN).
 - Joining a trip goes through a server-side function (Postgres RPC or Supabase Edge Function) that validates the invite code, because the joining user is not a member yet and RLS would block them.
 - Every edit and delete writes an `activity_log` row. The expense details screen shows this history ("Taha changed the amount from Rs 3,200 to Rs 3,270").
 

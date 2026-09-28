@@ -32,11 +32,14 @@ export type AccountCheck =
   | { ok: false; reason: string }
 
 /**
- * Checks a new payment account. Easypaisa and other wallets need a Pakistani
- * mobile number (03XX XXXXXXX); banks need a bank name and an account number
- * of 13 to 24 digits.
+ * Checks a new payment account. Easypaisa needs a Pakistani mobile number
+ * (03XX XXXXXXX); other wallets also need the wallet's name ("JazzCash");
+ * banks need a bank name and an account number of 13 to 24 digits.
+ * `bankName` holds the bank's or the wallet's name.
  */
 export function checkAccount(f: AccountFields): AccountCheck {
+  const walletName = f.bankName.trim().replace(/\s+/g, ' ')
+  if (f.kind === 'wallet' && !walletName) return { ok: false, reason: 'Enter the wallet name' }
   const accountTitle = f.accountTitle.trim().replace(/\s+/g, ' ')
   if (!accountTitle) return { ok: false, reason: 'Enter the account title' }
 
@@ -56,5 +59,5 @@ export function checkAccount(f: AccountFields): AccountCheck {
   else if (digits.startsWith('92') && digits.length === 12) digits = `0${digits.slice(2)}`
   if (!digits) return { ok: false, reason: 'Enter the mobile number' }
   if (!/^03\d{9}$/.test(digits)) return { ok: false, reason: 'Mobile number should look like 0300 1234567' }
-  return { ok: true, accountTitle, numberOrIban: digits, bankName: null }
+  return { ok: true, accountTitle, numberOrIban: digits, bankName: f.kind === 'wallet' ? walletName : null }
 }

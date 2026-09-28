@@ -23,7 +23,7 @@ describe('formatAccountNumber', () => {
 })
 
 describe('checkAccount', () => {
-  const wallet = { kind: 'wallet' as const, accountTitle: 'Tayyab Niazi', number: '', bankName: '' }
+  const wallet = { kind: 'wallet' as const, accountTitle: 'Tayyab Niazi', number: '', bankName: 'JazzCash' }
   const bank = { kind: 'bank' as const, accountTitle: 'Tayyab Niazi', number: '', bankName: 'Meezan Bank' }
 
   it('accepts mobile numbers in the usual ways people type them', () => {
@@ -47,6 +47,12 @@ describe('checkAccount', () => {
     expect(checkAccount({ ...bank, number: 'PK36MEZN0001234567890123' })).toEqual({ ok: false, reason: 'Account number should be digits only' })
     expect(checkAccount({ ...bank, number: '' })).toEqual({ ok: false, reason: 'Enter the account number' })
     expect(checkAccount({ ...bank, bankName: ' ', number: '01234567890123' })).toEqual({ ok: false, reason: 'Enter the bank name' })
+  })
+
+  it('needs a wallet name for other wallets, and keeps it', () => {
+    expect(checkAccount({ ...wallet, bankName: '  ', number: '03001234567' })).toEqual({ ok: false, reason: 'Enter the wallet name' })
+    expect(checkAccount({ ...wallet, bankName: ' Sada  Pay ', number: '03001234567' })).toMatchObject({ ok: true, bankName: 'Sada Pay' })
+    expect(checkAccount({ ...wallet, kind: 'easypaisa', bankName: '', number: '03001234567' })).toMatchObject({ ok: true, bankName: null })
   })
 
   it('needs an account title', () => {
