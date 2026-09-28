@@ -66,7 +66,7 @@ export default function Profile() {
         <Card>
           <ListRow onClick={() => navigate('/profile/payments')} leading={<Tile icon={CreditCard} />} trailing={<CaretRight size={18} className="text-ink-muted" />}>
             <span className="text-body font-medium">Payment details</span>
-            <span className="text-label text-ink-muted">Add your JazzCash, Easypaisa or bank account</span>
+            <span className="text-label text-ink-muted">Add your Easypaisa, wallet or bank account</span>
           </ListRow>
         </Card>
         <p className="mx-1 mt-2 text-caption text-ink-subtle">Shown to friends on Settle up so they know where to send money.</p>

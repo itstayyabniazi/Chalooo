@@ -1,19 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { checkAccount, formatAccountNumber } from './accounts'
+import { accountName, checkAccount, formatAccountNumber, migrateAccount } from './accounts'
 
 describe('formatAccountNumber', () => {
   it('matches the pay sheet design', () => {
-    expect(formatAccountNumber({ kind: 'jazzcash', numberOrIban: '03001234567' })).toBe('0300 1234567')
-    expect(formatAccountNumber({ kind: 'bank', numberOrIban: 'PK36MEZN0001234567890123' })).toBe('PK36 MEZN 0001 2345 6789 0123')
+    expect(formatAccountNumber({ kind: 'easypaisa', numberOrIban: '03001234567' })).toBe('0300 1234567')
+    expect(formatAccountNumber({ kind: 'wallet', numberOrIban: '03326743474' })).toBe('0332 6743474')
+    expect(formatAccountNumber({ kind: 'bank', numberOrIban: '01234567890123' })).toBe('0123 4567 8901 23')
   })
 
-  it('leaves other numbers alone', () => {
-    expect(formatAccountNumber({ kind: 'bank', numberOrIban: '1234-5678' })).toBe('1234-5678')
+  it('names accounts', () => {
+    const base = { id: 'a', userId: 'u', accountTitle: 'T', numberOrIban: '0', isPrimary: false }
+    expect(accountName({ ...base, kind: 'easypaisa', bankName: null })).toBe('Easypaisa')
+    expect(accountName({ ...base, kind: 'wallet', bankName: null })).toBe('Mobile wallet')
+    expect(accountName({ ...base, kind: 'wallet', bankName: 'JazzCash' })).toBe('JazzCash')
+    expect(accountName({ ...base, kind: 'bank', bankName: 'Meezan Bank' })).toBe('Meezan Bank')
+  })
+
+  it('turns old JazzCash accounts into named wallets', () => {
+    const old = { id: 'a', userId: 'u', kind: 'jazzcash', accountTitle: 'T', numberOrIban: '03001234567', bankName: null, isPrimary: true }
+    expect(migrateAccount(old)).toMatchObject({ kind: 'wallet', bankName: 'JazzCash', isPrimary: true })
   })
 })
 
 describe('checkAccount', () => {
-  const wallet = { kind: 'jazzcash' as const, accountTitle: 'Tayyab Niazi', number: '', bankName: '' }
+  const wallet = { kind: 'wallet' as const, accountTitle: 'Tayyab Niazi', number: '', bankName: '' }
   const bank = { kind: 'bank' as const, accountTitle: 'Tayyab Niazi', number: '', bankName: 'Meezan Bank' }
 
   it('accepts mobile numbers in the usual ways people type them', () => {
@@ -28,12 +38,15 @@ describe('checkAccount', () => {
     expect(checkAccount({ ...wallet, number: '' })).toEqual({ ok: false, reason: 'Enter the mobile number' })
   })
 
-  it('checks IBANs and bank names', () => {
-    expect(checkAccount({ ...bank, number: 'pk36 mezn 0001 2345 6789 0123' })).toEqual({
-      ok: true, accountTitle: 'Tayyab Niazi', numberOrIban: 'PK36MEZN0001234567890123', bankName: 'Meezan Bank',
+  it('needs a bank account number of at least 13 digits', () => {
+    expect(checkAccount({ ...bank, number: '0123 4567 8901 23' })).toEqual({
+      ok: true, accountTitle: 'Tayyab Niazi', numberOrIban: '01234567890123', bankName: 'Meezan Bank',
     })
-    expect(checkAccount({ ...bank, number: 'PK36MEZN00012345' })).toMatchObject({ ok: false })
-    expect(checkAccount({ ...bank, bankName: ' ', number: 'PK36MEZN0001234567890123' })).toEqual({ ok: false, reason: 'Enter the bank name' })
+    expect(checkAccount({ ...bank, number: '1234567890123' })).toMatchObject({ ok: true })
+    expect(checkAccount({ ...bank, number: '123456789012' })).toEqual({ ok: false, reason: 'Account number should be at least 13 digits' })
+    expect(checkAccount({ ...bank, number: 'PK36MEZN0001234567890123' })).toEqual({ ok: false, reason: 'Account number should be digits only' })
+    expect(checkAccount({ ...bank, number: '' })).toEqual({ ok: false, reason: 'Enter the account number' })
+    expect(checkAccount({ ...bank, bankName: ' ', number: '01234567890123' })).toEqual({ ok: false, reason: 'Enter the bank name' })
   })
 
   it('needs an account title', () => {

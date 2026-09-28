@@ -15,6 +15,12 @@ export interface Store {
   updateDisplayName: (name: string) => void
   addPaymentAccount: (account: PaymentAccount) => void
   deletePaymentAccount: (accountId: string) => void
+  /** Invite actions return an error message, or null when they worked. */
+  claimName: (tripId: string, memberId: string) => string | null
+  joinAsNewMember: (tripId: string, name: string) => string | null
+  resetMemberClaim: (memberId: string) => string | null
+  resetTripInvite: (tripId: string) => string | null
+  setTripInviteRole: (tripId: string, role: 'editor' | 'viewer') => string | null
 }
 
 export const StoreContext = createContext<Store | null>(null)

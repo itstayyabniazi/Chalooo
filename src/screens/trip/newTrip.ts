@@ -25,8 +25,9 @@ export function buildNewTrip(
     name: input.me.displayName.split(' ')[0],
     userId: input.me.id,
     role: 'owner',
+    joinedAt: at,
   }
-  const others: Member[] = input.friends.map((name) => ({ id: crypto.randomUUID(), tripId, name, userId: null, role: 'editor' }))
+  const others: Member[] = input.friends.map((name) => ({ id: crypto.randomUUID(), tripId, name, userId: null, role: 'editor', joinedAt: null }))
   return {
     trip: {
       id: tripId,

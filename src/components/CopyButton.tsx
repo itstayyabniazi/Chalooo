@@ -4,7 +4,7 @@ import { Button } from './Button'
 
 interface CopyButtonProps {
   value: string
-  /** Spoken name, e.g. "Copy JazzCash number". */
+  /** Spoken name, e.g. "Copy Easypaisa number". */
   label: string
   variant?: 'secondary' | 'raised'
 }

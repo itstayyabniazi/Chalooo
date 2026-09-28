@@ -3,7 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { currentUser, seedData, type AppData } from './seed'
+import { migrateAccount } from '../lib/accounts'
 import { STORAGE_KEY, VIEW_AS_KEY } from './devParams'
+import * as invites from './invites'
 import { StoreContext } from './storeContext'
 import { defaultPreferences, type Entry, type Member, type PaymentAccount, type PaymentRecord, type Preferences, type Profile, type Trip } from './types'
 
@@ -14,8 +16,10 @@ import { defaultPreferences, type Entry, type Member, type PaymentAccount, type 
 function devViewer(profiles: Profile[]): Profile {
   if (!import.meta.env.DEV) return currentUser
   try {
-    const key = sessionStorage.getItem(VIEW_AS_KEY)
-    return profiles.find((p) => p.id === `user-${key}`) ?? currentUser
+    const key = sessionStorage.getItem(VIEW_AS_KEY)?.toLowerCase()
+    if (!key) return currentUser
+    // A name that isn't in the sample data becomes a brand-new person, handy for testing invites.
+    return profiles.find((p) => p.id === `user-${key}`) ?? { id: `user-${key}`, displayName: key.charAt(0).toUpperCase() + key.slice(1) }
   } catch {
     return currentUser
   }
@@ -29,7 +33,10 @@ function loadData(): AppData {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
     // Fill in anything added to the data since it was saved.
-    if (saved) return { ...seedData(), ...(JSON.parse(saved) as Partial<AppData>) }
+    if (saved) {
+      const data: AppData = { ...seedData(), ...(JSON.parse(saved) as Partial<AppData>) }
+      return { ...data, paymentAccounts: data.paymentAccounts.map(migrateAccount) }
+    }
   } catch {
     // Storage blocked or corrupted: fall back to the sample data.
   }
@@ -37,7 +44,11 @@ function loadData(): AppData {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<AppData>(loadData)
+  const [data, setData] = useState<AppData>(() => {
+    const loaded = loadData()
+    const viewer = devViewer(loaded.profiles)
+    return loaded.profiles.some((p) => p.id === viewer.id) ? loaded : { ...loaded, profiles: [...loaded.profiles, viewer] }
+  })
 
   useEffect(() => {
     try {
@@ -148,6 +159,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  // Runs an invite rule against the current data; returns its error message, if any.
+  const tryUpdate = useCallback(
+    (change: (d: AppData) => AppData): string | null => {
+      try {
+        const next = change(data)
+        setData(next)
+        return null
+      } catch (e) {
+        return e instanceof Error ? e.message : 'Something went wrong'
+      }
+    },
+    [data],
+  )
+  const claimName = useCallback((tripId: string, memberId: string) => tryUpdate((d) => invites.claimMember(d, tripId, memberId, viewerId)), [tryUpdate, viewerId])
+  const joinAsNewMember = useCallback((tripId: string, name: string) => tryUpdate((d) => invites.joinAsNew(d, tripId, name, viewerId)), [tryUpdate, viewerId])
+  const resetMemberClaim = useCallback((memberId: string) => tryUpdate((d) => invites.resetClaim(d, memberId, viewerId)), [tryUpdate, viewerId])
+  const resetTripInvite = useCallback((tripId: string) => tryUpdate((d) => invites.resetInviteLink(d, tripId, viewerId)), [tryUpdate, viewerId])
+  const setTripInviteRole = useCallback(
+    (tripId: string, role: 'editor' | 'viewer') => tryUpdate((d) => invites.setInviteRole(d, tripId, role, viewerId)),
+    [tryUpdate, viewerId],
+  )
+
   const preferences = useMemo(() => ({ ...defaultPreferences, ...data.preferences[viewerId] }), [data.preferences, viewerId])
 
   const value = useMemo(
@@ -164,8 +197,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateDisplayName,
       addPaymentAccount,
       deletePaymentAccount,
+      claimName,
+      joinAsNewMember,
+      resetMemberClaim,
+      resetTripInvite,
+      setTripInviteRole,
     }),
-    [data, me, addEntry, updateEntry, deleteEntry, createTrip, upsertPayment, preferences, setPreferences, updateDisplayName, addPaymentAccount, deletePaymentAccount],
+    [
+      data, me, addEntry, updateEntry, deleteEntry, createTrip, upsertPayment, preferences, setPreferences, updateDisplayName,
+      addPaymentAccount, deletePaymentAccount, claimName, joinAsNewMember, resetMemberClaim, resetTripInvite, setTripInviteRole,
+    ],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

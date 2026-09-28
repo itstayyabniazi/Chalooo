@@ -12,6 +12,7 @@ import { useTripView, type TripView } from '../data/tripView'
 import { formatRs, POOL_ID } from '../lib/money'
 import type { EntryTab } from './entry/createEntries'
 import { EntrySheet } from './entry/EntrySheet'
+import { InviteSheet } from './invite/InviteSheet'
 import NotFound from './NotFound'
 
 export default function TripDashboard() {
@@ -48,7 +49,7 @@ export default function TripDashboard() {
         backTo="/"
         backLabel="All trips"
         action={
-          <IconButton label="Invite friends" onClick={() => navigate(`/trip/${trip.id}?invite=1`)}>
+          <IconButton label="Invite friends" onClick={() => setParams({ invite: '1' })}>
             <UserPlus size={20} />
           </IconButton>
         }
@@ -120,7 +121,7 @@ export default function TripDashboard() {
         </>
       )}
 
-      {unjoined.length > 0 && <UnjoinedCard view={view} onInvite={() => navigate(`/trip/${trip.id}?invite=1`)} />}
+      {unjoined.length > 0 && <UnjoinedCard view={view} onInvite={() => setParams({ invite: '1' })} />}
 
       <BottomBar>
         <Button className="flex-1" onClick={() => navigate(`/trip/${trip.id}/settle`)}>
@@ -136,6 +137,7 @@ export default function TripDashboard() {
         )}
       </BottomBar>
 
+      <InviteSheet view={view} open={params.has('invite')} onClose={closeSheet} />
       <EntrySheet view={view} open={addParam !== null} tab={entryTab} onTabChange={switchTab} onClose={closeSheet} />
     </Screen>
   )

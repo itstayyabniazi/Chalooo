@@ -68,7 +68,7 @@ export function PaySheet({ view, row, onClose, onSent }: PaySheetProps) {
           </div>
 
           <p className="mx-1 text-caption text-ink-subtle">
-            Send the money from your own JazzCash, Easypaisa or bank app, then tap I've sent it. {name} gets a
+            Send the money from your own Easypaisa, wallet or bank app, then tap I've sent it. {name} gets a
             notification to check, and it shows as Paid once they mark it as received.
           </p>
 

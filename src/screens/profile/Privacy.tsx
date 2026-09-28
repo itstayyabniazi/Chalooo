@@ -6,7 +6,7 @@ export default function Privacy() {
   const items: [string, string][] = [
     ['Your Google name and email', 'So friends can recognise you, and so you can sign in on another phone.'],
     ['Trips, entries and payments', 'Amounts, titles, who paid and who shares. Only people on the same trip can see them.'],
-    ['Payment accounts', 'Your JazzCash, Easypaisa or bank details. Friends see them only when they owe you money.'],
+    ['Payment accounts', 'Your Easypaisa, wallet or bank details. Friends see them only when they owe you money.'],
     ['Edit history', 'Who changed an entry and what changed, so everyone can trust the numbers.'],
   ]
   return (

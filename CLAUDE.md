@@ -108,22 +108,24 @@ profiles          id (= auth user id), display_name, created_at
 trips             id, name, currency ('PKR'), pool_enabled, invite_code, invite_role ('editor'|'viewer'),
                   created_by, created_at
 members           id, trip_id, name, user_id (nullable: a friend can exist before joining),
-                  role ('owner'|'editor'|'viewer'), is_pool (bool), created_at
+                  role ('owner'|'editor'|'viewer'), is_pool (bool), joined_at (nullable), created_at
 entries           id, trip_id, type, amount (bigint, paisa), title, category, date,
                   paid_by (member_id, nullable), spent_by (member_id, nullable),
                   from_member, to_member (for handover/payment), note,
+                  split (jsonb: the split mode and inputs, so editing reopens the same controls),
                   created_by, created_at, updated_at, deleted_at (soft delete)
 entry_splits      entry_id, member_id, share (bigint, paisa)
 payments          id, trip_id, from_member, to_member, amount, status ('pending'|'sent'|'received'),
                   sent_at, received_at
-payment_accounts  id, user_id, kind ('jazzcash'|'easypaisa'|'bank'), account_title, number_or_iban,
-                  bank_name (nullable), is_primary
+payment_accounts  id, user_id, kind ('easypaisa'|'wallet'|'bank'), account_title, number_or_iban,
+                  bank_name (nullable; also a wallet's name when known, e.g. 'JazzCash'), is_primary
 activity_log      id, trip_id, entry_id, actor_user_id, action, before (jsonb), after (jsonb), created_at
 ```
 
 - Use a client-generated UUID for every entry, so entries created offline sync without duplicates.
 - **Row Level Security on every table.** A user can read and write a trip's data only if they have a `members` row for that trip with their `user_id`. Viewers can read but not write. Only the owner can change members, reset the invite link, or delete the trip.
 - `payment_accounts` are visible to a trip member only when a pending or sent payment exists from them to the account owner.
+- Payment account types (changed by Tayyab on 2026-09-29): **Easypaisa**, **Other wallet** (account title + mobile number, like Easypaisa) and **Bank** (bank name + account number of at least 13 digits, no IBAN).
 - Joining a trip goes through a server-side function (Postgres RPC or Supabase Edge Function) that validates the invite code, because the joining user is not a member yet and RLS would block them.
 - Every edit and delete writes an `activity_log` row. The expense details screen shows this history ("Taha changed the amount from Rs 3,200 to Rs 3,270").
 
@@ -217,7 +219,7 @@ Work through these in order. Stop after each step, run the app, and let Tayyab c
 4. **Screens with local sample data** (no backend yet): home, dashboard, add entry (all three tabs), settle up (all views), pool, activity, entry details, create trip, profile, payment details.
 5. **Supabase:** create the project (walk Tayyab through it), tables, RLS policies, Google sign-in.
 6. **Connect screens to Supabase:** real trips, members, entries, payments, payment accounts, Realtime updates.
-7. **Invites:** invite link, join flow, name claiming, roles, reset link.
+7. **Invites:** invite link, join flow, name claiming, roles, reset link. (The invite sheet and join page were built early, on local data, at Tayyab's request; this step moves the join rules into a server-side function.)
 8. **Offline:** PWA install, Dexie queue, Waiting to sync states, sync on reconnect.
 9. **Deploy:** Vercel, environment variables, Supabase keep-alive workflow.
 10. **Test with the real group** on a café outing before the next trip.

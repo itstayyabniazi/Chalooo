@@ -15,13 +15,19 @@ const friends = [
   { key: 'waiz', name: 'Waiz', userId: 'user-waiz' },
 ]
 
-function makeMembers(tripId: string, prefix: string, extra: { key: string; name: string; userId: string | null }[] = []) {
+function makeMembers(
+  tripId: string,
+  prefix: string,
+  joinedAt: string,
+  extra: { key: string; name: string; userId: string | null }[] = [],
+) {
   return [...friends, ...extra].map<Member>((f, i) => ({
     id: `${prefix}${f.key}`,
     tripId,
     name: f.name,
     userId: f.userId,
     role: i === 0 ? 'owner' : 'editor',
+    joinedAt: f.userId ? joinedAt : null,
   }))
 }
 
@@ -56,7 +62,7 @@ const swat: Trip = {
 }
 
 // Swat members keep the sample's ids (tayyab, taha, …) so the numbers line up with the design.
-const swatMembers = makeMembers(swat.id, '')
+const swatMembers = makeMembers(swat.id, '', swat.createdAt)
 
 const categoryByTitle: Record<string, Category> = {
   'Hotel, Kalam': 'stay',
@@ -126,7 +132,7 @@ const cafe: Trip = {
   createdBy: 'cafe-taha',
   createdAt: '2026-08-01T20:00:00+05:00',
 }
-const cafeMembers = makeMembers(cafe.id, 'cafe-', [{ key: 'hamza', name: 'Hamza', userId: null }])
+const cafeMembers = makeMembers(cafe.id, 'cafe-', cafe.createdAt, [{ key: 'hamza', name: 'Hamza', userId: null }])
 cafeMembers[0].role = 'editor'
 cafeMembers[1].role = 'owner'
 const cafeIds = cafeMembers.map((m) => m.id)
@@ -158,7 +164,7 @@ const murree: Trip = {
   createdBy: 'murree-tayyab',
   createdAt: '2026-07-10T09:00:00+05:00',
 }
-const murreeMembers = makeMembers(murree.id, 'murree-')
+const murreeMembers = makeMembers(murree.id, 'murree-', murree.createdAt)
 const murreeIds = murreeMembers.map((m) => m.id)
 
 const murreeEntries: Entry[] = [
@@ -207,9 +213,9 @@ const murreePayments: PaymentRecord[] = [
 // ---- Payment accounts ----
 
 const paymentAccounts: PaymentAccount[] = [
-  { id: 'acc-1', userId: 'user-tayyab', kind: 'jazzcash', accountTitle: 'Tayyab Niazi', numberOrIban: '03001234567', bankName: null, isPrimary: true },
-  { id: 'acc-2', userId: 'user-tayyab', kind: 'easypaisa', accountTitle: 'Tayyab Niazi', numberOrIban: '03457654321', bankName: null, isPrimary: false },
-  { id: 'acc-3', userId: 'user-tayyab', kind: 'bank', accountTitle: 'Tayyab Niazi', numberOrIban: 'PK36MEZN0001234567890123', bankName: 'Meezan Bank', isPrimary: false },
+  { id: 'acc-1', userId: 'user-tayyab', kind: 'easypaisa', accountTitle: 'Tayyab Niazi', numberOrIban: '03457654321', bankName: null, isPrimary: true },
+  { id: 'acc-2', userId: 'user-tayyab', kind: 'wallet', accountTitle: 'Tayyab Niazi', numberOrIban: '03001234567', bankName: 'JazzCash', isPrimary: false },
+  { id: 'acc-3', userId: 'user-tayyab', kind: 'bank', accountTitle: 'Tayyab Niazi', numberOrIban: '01234567890123', bankName: 'Meezan Bank', isPrimary: false },
   { id: 'acc-4', userId: 'user-waiz', kind: 'easypaisa', accountTitle: 'Waiz Ahmed', numberOrIban: '03331122334', bankName: null, isPrimary: true },
 ]
 

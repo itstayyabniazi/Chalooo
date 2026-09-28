@@ -11,6 +11,7 @@ import PaymentDetails from './screens/profile/PaymentDetails'
 import Privacy from './screens/profile/Privacy'
 import Profile from './screens/profile/Profile'
 import SettleUp from './screens/settle/SettleUp'
+import JoinTrip from './screens/invite/JoinTrip'
 import CreateTrip from './screens/trip/CreateTrip'
 import TripDashboard from './screens/TripDashboard'
 
@@ -23,6 +24,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/new" element={<CreateTrip />} />
+            <Route path="/join/:code" element={<JoinTrip />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/profile/payments" element={<PaymentDetails />} />
             <Route path="/privacy" element={<Privacy />} />

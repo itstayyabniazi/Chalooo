@@ -30,6 +30,8 @@ export interface Member {
   /** Null until a friend joins and claims this name. */
   userId: string | null
   role: Role
+  /** When the friend claimed this name. Null until they join. */
+  joinedAt: string | null
 }
 
 export type EntryType = 'expense' | 'deposit' | 'pool_spend' | 'handover'
@@ -76,9 +78,11 @@ export interface PaymentRecord {
 export interface PaymentAccount {
   id: string
   userId: string
-  kind: 'jazzcash' | 'easypaisa' | 'bank'
+  /** 'wallet' is any other mobile wallet (JazzCash, SadaPay, NayaPay…). */
+  kind: 'easypaisa' | 'wallet' | 'bank'
   accountTitle: string
   numberOrIban: string
+  /** The bank's name, or a wallet's name when known ("JazzCash"). */
   bankName: string | null
   isPrimary: boolean
 }

@@ -10,7 +10,7 @@ import { checkAccount } from '../../lib/accounts'
 
 type Kind = PaymentAccount['kind']
 
-/** Add payment account (17): JazzCash, Easypaisa or bank. */
+/** Add payment account (17): Easypaisa, another mobile wallet, or a bank. */
 export function AddAccountSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} title="Add payment account">
@@ -22,7 +22,7 @@ export function AddAccountSheet({ open, onClose }: { open: boolean; onClose: () 
 function AddAccountForm({ onSaved }: { onSaved: () => void }) {
   const { me, data, addPaymentAccount } = useStore()
   const hasAccounts = data.paymentAccounts.some((a) => a.userId === me.id)
-  const [kind, setKind] = useState<Kind>('jazzcash')
+  const [kind, setKind] = useState<Kind>('easypaisa')
   const [accountTitle, setAccountTitle] = useState(me.displayName)
   const [number, setNumber] = useState('')
   const [bankName, setBankName] = useState('')
@@ -56,8 +56,8 @@ function AddAccountForm({ onSaved }: { onSaved: () => void }) {
         value={kind}
         onChange={setKind}
         options={[
-          { value: 'jazzcash', label: 'JazzCash' },
           { value: 'easypaisa', label: 'Easypaisa' },
+          { value: 'wallet', label: 'Other wallet' },
           { value: 'bank', label: 'Bank' },
         ]}
       />
@@ -66,11 +66,11 @@ function AddAccountForm({ onSaved }: { onSaved: () => void }) {
         <>
           <TextField label="Bank name" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Meezan Bank" />
           <TextField
-            label="IBAN"
+            label="Account number"
             value={number}
             onChange={(e) => setNumber(e.target.value)}
-            placeholder="PK36 MEZN 0001 2345 6789 0123"
-            autoCapitalize="characters"
+            placeholder="At least 13 digits"
+            inputMode="numeric"
             className="tracking-[0.02em] tabular-nums"
           />
         </>
@@ -85,7 +85,7 @@ function AddAccountForm({ onSaved }: { onSaved: () => void }) {
             autoComplete="tel"
             className="tracking-[0.02em] tabular-nums"
           />
-          <p className="mx-1 -mt-2 text-caption text-ink-subtle">For a bank, you'll enter the bank name and IBAN instead.</p>
+          <p className="mx-1 -mt-2 text-caption text-ink-subtle">For a bank, you'll enter the bank name and account number instead.</p>
         </>
       )}
       <div className="flex items-center justify-between gap-3 py-1">
