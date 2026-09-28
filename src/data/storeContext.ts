@@ -1,0 +1,21 @@
+import { createContext, useContext } from 'react'
+import type { AppData } from './seed'
+import type { Entry, Member, PaymentRecord, Profile, Trip } from './types'
+
+export interface Store {
+  data: AppData
+  me: Profile
+  addEntry: (entry: Entry) => void
+  updateEntry: (entry: Entry) => void
+  deleteEntry: (entryId: string) => void
+  createTrip: (trip: Trip, members: Member[]) => void
+  upsertPayment: (payment: PaymentRecord) => void
+}
+
+export const StoreContext = createContext<Store | null>(null)
+
+export function useStore(): Store {
+  const store = useContext(StoreContext)
+  if (!store) throw new Error('useStore must be used inside <StoreProvider>')
+  return store
+}

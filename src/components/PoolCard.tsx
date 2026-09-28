@@ -21,7 +21,7 @@ interface PoolCardProps {
  */
 export function PoolCard({ left, collected, spent, shortBy, holderName, holderIsYou, onDetails, onDeposit }: PoolCardProps) {
   const spentPercent = collected > 0 ? Math.min(100, Math.round((spent / collected) * 100)) : 0
-  const holderText = holderIsYou ? 'You are holding the cash' : `${holderName} is holding the cash`
+  const holderText = holderIsYou ? "You're holding the cash" : `${holderName} is holding the cash`
 
   return (
     <section aria-label="Pool" className="rounded-xl bg-sunken p-1.5 shadow-pool">

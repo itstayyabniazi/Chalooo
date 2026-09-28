@@ -8,12 +8,14 @@ interface AvatarProps {
   isYou?: boolean
   /** The pool: the purple-to-plum gradient with "P". */
   isPool?: boolean
+  /** In overlapping stacks: a thin surface-colored outline instead of the accent ring. */
+  stacked?: boolean
   /** Translucent white, for use on the pool card. */
   onPool?: boolean
   className?: string
 }
 
-export function Avatar({ name, size = 'md', isYou, isPool, onPool, className }: AvatarProps) {
+export function Avatar({ name, size = 'md', isYou, isPool, onPool, stacked, className }: AvatarProps) {
   return (
     <span
       aria-hidden="true"
@@ -25,8 +27,11 @@ export function Avatar({ name, size = 'md', isYou, isPool, onPool, className }: 
           : onPool
             ? 'bg-white/20 text-on-pool'
             : isYou
-            ? 'bg-accent-soft text-accent-ink shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-accent)]'
+            ? 'bg-accent-soft text-accent-ink'
             : 'bg-sunken text-ink',
+        stacked
+          ? 'shadow-[0_0_0_2px_var(--color-surface)]'
+          : isYou && !isPool && !onPool && 'shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-accent)]',
         className,
       )}
     >
