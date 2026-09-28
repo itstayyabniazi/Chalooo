@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { AppData } from './seed'
-import type { Entry, Member, PaymentRecord, Profile, Trip } from './types'
+import type { Entry, Member, PaymentAccount, PaymentRecord, Preferences, Profile, Trip } from './types'
 
 export interface Store {
   data: AppData
@@ -10,6 +10,11 @@ export interface Store {
   deleteEntry: (entryId: string) => void
   createTrip: (trip: Trip, members: Member[]) => void
   upsertPayment: (payment: PaymentRecord) => void
+  preferences: Preferences
+  setPreferences: (prefs: Partial<Preferences>) => void
+  updateDisplayName: (name: string) => void
+  addPaymentAccount: (account: PaymentAccount) => void
+  deletePaymentAccount: (accountId: string) => void
 }
 
 export const StoreContext = createContext<Store | null>(null)

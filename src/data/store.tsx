@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { currentUser, seedData, type AppData } from './seed'
 import { STORAGE_KEY, VIEW_AS_KEY } from './devParams'
 import { StoreContext } from './storeContext'
-import type { Entry, Member, PaymentRecord, Profile, Trip } from './types'
+import { defaultPreferences, type Entry, type Member, type PaymentAccount, type PaymentRecord, type Preferences, type Profile, type Trip } from './types'
 
 /**
  * Developer helper: open any page with ?as=taha to see the app as Taha
@@ -28,7 +28,8 @@ function devViewer(profiles: Profile[]): Profile {
 function loadData(): AppData {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved) return JSON.parse(saved) as AppData
+    // Fill in anything added to the data since it was saved.
+    if (saved) return { ...seedData(), ...(JSON.parse(saved) as Partial<AppData>) }
   } catch {
     // Storage blocked or corrupted: fall back to the sample data.
   }
@@ -45,7 +46,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Private mode or storage full: the app still works, changes just won't survive a refresh.
     }
   }, [data])
-  const [me] = useState(() => devViewer(data.profiles))
+  const [viewerId] = useState(() => devViewer(data.profiles).id)
+  const me = data.profiles.find((p) => p.id === viewerId) ?? currentUser
 
   const addEntry = useCallback((entry: Entry) => {
     setData((d) => ({ ...d, entries: [...d.entries, entry] }))
@@ -109,9 +111,61 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const setPreferences = useCallback(
+    (prefs: Partial<Preferences>) =>
+      setData((d) => ({
+        ...d,
+        preferences: { ...d.preferences, [viewerId]: { ...defaultPreferences, ...d.preferences[viewerId], ...prefs } },
+      })),
+    [viewerId],
+  )
+
+  const updateDisplayName = useCallback(
+    (name: string) =>
+      setData((d) => ({ ...d, profiles: d.profiles.map((p) => (p.id === viewerId ? { ...p, displayName: name } : p)) })),
+    [viewerId],
+  )
+
+  const addPaymentAccount = useCallback((account: PaymentAccount) => {
+    setData((d) => {
+      const others = d.paymentAccounts.map((a) =>
+        a.userId === account.userId && account.isPrimary ? { ...a, isPrimary: false } : a,
+      )
+      return { ...d, paymentAccounts: [...others, account] }
+    })
+  }, [])
+
+  const deletePaymentAccount = useCallback((accountId: string) => {
+    setData((d) => {
+      const gone = d.paymentAccounts.find((a) => a.id === accountId)
+      let rest = d.paymentAccounts.filter((a) => a.id !== accountId)
+      // Someone always has a primary account if they have any.
+      if (gone?.isPrimary) {
+        const next = rest.find((a) => a.userId === gone.userId)
+        if (next) rest = rest.map((a) => (a.id === next.id ? { ...a, isPrimary: true } : a))
+      }
+      return { ...d, paymentAccounts: rest }
+    })
+  }, [])
+
+  const preferences = useMemo(() => ({ ...defaultPreferences, ...data.preferences[viewerId] }), [data.preferences, viewerId])
+
   const value = useMemo(
-    () => ({ data, me, addEntry, updateEntry, deleteEntry, createTrip, upsertPayment }),
-    [data, me, addEntry, updateEntry, deleteEntry, createTrip, upsertPayment],
+    () => ({
+      data,
+      me,
+      addEntry,
+      updateEntry,
+      deleteEntry,
+      createTrip,
+      upsertPayment,
+      preferences,
+      setPreferences,
+      updateDisplayName,
+      addPaymentAccount,
+      deletePaymentAccount,
+    }),
+    [data, me, addEntry, updateEntry, deleteEntry, createTrip, upsertPayment, preferences, setPreferences, updateDisplayName, addPaymentAccount, deletePaymentAccount],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

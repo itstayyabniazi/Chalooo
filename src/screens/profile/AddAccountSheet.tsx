@@ -1,0 +1,108 @@
+import { useState } from 'react'
+import { Button } from '../../components/Button'
+import { TextField } from '../../components/Field'
+import { SegmentedControl } from '../../components/SegmentedControl'
+import { Sheet } from '../../components/Sheet'
+import { Switch } from '../../components/Switch'
+import { useStore } from '../../data/storeContext'
+import type { PaymentAccount } from '../../data/types'
+import { checkAccount } from '../../lib/accounts'
+
+type Kind = PaymentAccount['kind']
+
+/** Add payment account (17): JazzCash, Easypaisa or bank. */
+export function AddAccountSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Add payment account">
+      {open && <AddAccountForm onSaved={onClose} />}
+    </Sheet>
+  )
+}
+
+function AddAccountForm({ onSaved }: { onSaved: () => void }) {
+  const { me, data, addPaymentAccount } = useStore()
+  const hasAccounts = data.paymentAccounts.some((a) => a.userId === me.id)
+  const [kind, setKind] = useState<Kind>('jazzcash')
+  const [accountTitle, setAccountTitle] = useState(me.displayName)
+  const [number, setNumber] = useState('')
+  const [bankName, setBankName] = useState('')
+  // Your first account is primary automatically.
+  const [isPrimary, setIsPrimary] = useState(!hasAccounts)
+  const [showErrors, setShowErrors] = useState(false)
+
+  const check = checkAccount({ kind, accountTitle, number, bankName })
+
+  function save() {
+    if (!check.ok) {
+      setShowErrors(true)
+      return
+    }
+    addPaymentAccount({
+      id: crypto.randomUUID(),
+      userId: me.id,
+      kind,
+      accountTitle: check.accountTitle,
+      numberOrIban: check.numberOrIban,
+      bankName: check.bankName,
+      isPrimary: isPrimary || !hasAccounts,
+    })
+    onSaved()
+  }
+
+  return (
+    <>
+      <SegmentedControl
+        label="Account type"
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: 'jazzcash', label: 'JazzCash' },
+          { value: 'easypaisa', label: 'Easypaisa' },
+          { value: 'bank', label: 'Bank' },
+        ]}
+      />
+      <TextField label="Account title" value={accountTitle} onChange={(e) => setAccountTitle(e.target.value)} autoComplete="name" />
+      {kind === 'bank' ? (
+        <>
+          <TextField label="Bank name" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Meezan Bank" />
+          <TextField
+            label="IBAN"
+            value={number}
+            onChange={(e) => setNumber(e.target.value)}
+            placeholder="PK36 MEZN 0001 2345 6789 0123"
+            autoCapitalize="characters"
+            className="tracking-[0.02em] tabular-nums"
+          />
+        </>
+      ) : (
+        <>
+          <TextField
+            label="Mobile number"
+            value={number}
+            onChange={(e) => setNumber(e.target.value)}
+            placeholder="03XX XXXXXXX"
+            inputMode="tel"
+            autoComplete="tel"
+            className="tracking-[0.02em] tabular-nums"
+          />
+          <p className="mx-1 -mt-2 text-caption text-ink-subtle">For a bank, you'll enter the bank name and IBAN instead.</p>
+        </>
+      )}
+      <div className="flex items-center justify-between gap-3 py-1">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-body font-medium">Make this my primary account</span>
+          <span className="text-label text-ink-muted">{hasAccounts ? 'Shown first to friends' : 'Your first account is always primary'}</span>
+        </div>
+        <Switch checked={isPrimary || !hasAccounts} onChange={setIsPrimary} label="Make primary" disabled={!hasAccounts} />
+      </div>
+      {showErrors && !check.ok && (
+        <p role="alert" className="text-center text-label text-negative">
+          {check.reason}
+        </p>
+      )}
+      <Button variant="primary" fullWidth onClick={save}>
+        Save account
+      </Button>
+    </>
+  )
+}

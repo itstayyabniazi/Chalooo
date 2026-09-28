@@ -62,9 +62,9 @@ interface EntryFormProps {
 }
 
 /** The split controls' starting state: everyone equally, or the entry being edited. */
-function initialDraft(memberOrder: string[], editing: Entry | null): SplitDraft {
+function initialDraft(memberOrder: string[], editing: Entry | null, defaultMode: SplitDraft['mode']): SplitDraft {
   const draft: SplitDraft = {
-    mode: 'equal',
+    mode: editing ? 'equal' : defaultMode,
     selected: memberOrder,
     exact: {},
     weights: Object.fromEntries(memberOrder.map((id) => [id, 1])),
@@ -83,7 +83,7 @@ function initialDraft(memberOrder: string[], editing: Entry | null): SplitDraft 
 }
 
 function EntryForm({ view, tab, onTabChange, onSaved, editing }: EntryFormProps) {
-  const { me: user, addEntry, updateEntry } = useStore()
+  const { me: user, addEntry, updateEntry, preferences } = useStore()
   const { trip, members, me, nameOf, totals } = view
   const pool = totals.pool
   const people = members.map((m) => ({ id: m.id, name: m.name, isYou: m.id === me?.id }))
@@ -98,7 +98,7 @@ function EntryForm({ view, tab, onTabChange, onSaved, editing }: EntryFormProps)
   const [depositor, setDepositor] = useState(editing?.paidBy ?? me?.id ?? memberOrder[0])
   const [cashWith, setCashWith] = useState(holder)
   const [spentBy, setSpentBy] = useState(editing?.spentBy ?? holder)
-  const [draft, setDraft] = useState<SplitDraft>(() => initialDraft(memberOrder, editing))
+  const [draft, setDraft] = useState<SplitDraft>(() => initialDraft(memberOrder, editing, preferences.defaultSplit))
 
   const amount = parseRupees(amountText)
   const needsSplit = tab !== 'deposit'

@@ -83,6 +83,15 @@ export interface PaymentAccount {
   isPrimary: boolean
 }
 
+export interface Preferences {
+  /** Split mode new expenses start with. */
+  defaultSplit: 'equal' | 'exact' | 'shares'
+  /** In-app notifications for new entries and payments (push comes after Phase 1). */
+  notifications: boolean
+}
+
+export const defaultPreferences: Preferences = { defaultSplit: 'equal', notifications: true }
+
 export interface ActivityLogRow {
   id: string
   tripId: string

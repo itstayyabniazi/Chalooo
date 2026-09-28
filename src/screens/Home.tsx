@@ -42,7 +42,7 @@ export default function Home() {
     <Screen withBottomBar className="pt-8">
       <header className="flex items-center justify-between">
         <div className="flex flex-col gap-0.5">
-          <span className="text-label text-ink-muted">Salam, {me.displayName}</span>
+          <span className="text-label text-ink-muted">Salam, {me.displayName.split(' ')[0]}</span>
           <h1 className="text-title">Your trips</h1>
         </div>
         <button
@@ -51,7 +51,7 @@ export default function Home() {
           onClick={() => navigate('/profile')}
           className="pressable cursor-pointer rounded-full"
         >
-          <Avatar name={me.displayName} isYou />
+          <Avatar name={me.displayName.split(' ')[0]} isYou />
         </button>
       </header>
 

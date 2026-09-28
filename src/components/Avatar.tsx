@@ -3,7 +3,7 @@ import { cn } from '../lib/cn'
 
 interface AvatarProps {
   name: string
-  size?: 'md' | 'sm'
+  size?: 'lg' | 'md' | 'sm'
   /** The signed-in person: soft accent with a ring. */
   isYou?: boolean
   /** The pool: the purple-to-plum gradient with "P". */
@@ -21,7 +21,7 @@ export function Avatar({ name, size = 'md', isYou, isPool, onPool, stacked, clas
       aria-hidden="true"
       className={cn(
         'grid shrink-0 place-items-center rounded-full font-semibold',
-        size === 'md' ? 'size-10 text-[14px]' : 'size-7 text-[11px]',
+        size === 'lg' ? 'size-20 text-[28px]' : size === 'md' ? 'size-10 text-[14px]' : 'size-7 text-[11px]',
         isPool
           ? 'bg-gradient-to-br from-pool-from to-pool-to text-on-pool'
           : onPool

@@ -4,9 +4,9 @@
 import sample from '../../design/sample-trip.json'
 import type { Category } from '../lib/categories'
 import { resolveSplit, splitEqual, type Split } from '../lib/money'
-import type { ActivityLogRow, Entry, Member, PaymentAccount, PaymentRecord, Profile, Trip } from './types'
+import type { ActivityLogRow, Entry, Member, PaymentAccount, PaymentRecord, Preferences, Profile, Trip } from './types'
 
-export const currentUser: Profile = { id: 'user-tayyab', displayName: 'Tayyab' }
+export const currentUser: Profile = { id: 'user-tayyab', displayName: 'Tayyab Niazi' }
 
 const friends = [
   { key: 'tayyab', name: 'Tayyab', userId: 'user-tayyab' },
@@ -234,16 +234,19 @@ export interface AppData {
   payments: PaymentRecord[]
   paymentAccounts: PaymentAccount[]
   activityLog: ActivityLogRow[]
+  /** Per user id. Missing means the defaults. */
+  preferences: Record<string, Preferences>
 }
 
 export function seedData(): AppData {
   return structuredClone({
-    profiles: friends.map((f) => ({ id: f.userId, displayName: f.name })),
+    profiles: friends.map((f) => (f.userId === currentUser.id ? currentUser : { id: f.userId, displayName: f.name })),
     trips: [swat, cafe, murree],
     members: [...swatMembers, ...cafeMembers, ...murreeMembers],
     entries: [...swatEntries, ...cafeEntries, ...murreeEntries],
     payments: murreePayments,
     paymentAccounts,
     activityLog,
+    preferences: {},
   })
 }
