@@ -1,0 +1,124 @@
+/* Generated from design/tokens.json by scripts/build-tokens.mjs. Do not edit by hand. */
+
+:root {
+  --c-canvas: #f6f6f8;
+  --c-surface: #ffffff;
+  --c-sunken: #eeeef2;
+  --c-line: #e3e3eb;
+  --c-line-strong: #868999;
+  --c-ink: #17181f;
+  --c-ink-muted: #585b69;
+  --c-ink-subtle: #62667a;
+  --c-accent: #5250d8;
+  --c-on-accent: #ffffff;
+  --c-accent-soft: #ededfd;
+  --c-accent-ink: #3d3bb8;
+  --c-positive: #08766f;
+  --c-positive-soft: #e0f3f1;
+  --c-negative: #b43c0a;
+  --c-negative-soft: #fcede5;
+  --c-warning: #9a5b00;
+  --c-pool-from: #3a2fc4;
+  --c-pool-to: #9c3f7a;
+  --c-on-pool: #ffffff;
+  --c-focus: #5250d8;
+  --s-card: 0 1px 2px rgba(23,24,31,0.04), 0 8px 24px rgba(23,24,31,0.05);
+  --s-pool: 0 18px 40px rgba(58,47,196,0.28);
+  --s-sheet: 0 -12px 40px rgba(23,24,31,0.12);
+}
+
+/* Dark theme values, ready for after Phase 1. Inactive until data-theme="dark" is set. */
+:root[data-theme="dark"] {
+  --c-canvas: #0d0e13;
+  --c-surface: #16171e;
+  --c-sunken: #202129;
+  --c-line: #262732;
+  --c-line-strong: #6c7083;
+  --c-ink: #ededf3;
+  --c-ink-muted: #a3a6b4;
+  --c-ink-subtle: #8a8d9c;
+  --c-accent: #8b8af5;
+  --c-on-accent: #0d0e13;
+  --c-accent-soft: #23244a;
+  --c-accent-ink: #c3c2fb;
+  --c-positive: #3ccfc4;
+  --c-positive-soft: #0e2a28;
+  --c-negative: #ff9a6b;
+  --c-negative-soft: #34190e;
+  --c-warning: #f0b04c;
+  --c-pool-from: #3a2fc4;
+  --c-pool-to: #9c3f7a;
+  --c-on-pool: #ffffff;
+  --c-focus: #8b8af5;
+  --s-card: 0 0 0 1px rgba(255,255,255,0.04);
+  --s-pool: 0 18px 40px rgba(0,0,0,0.5);
+  --s-sheet: 0 -12px 40px rgba(0,0,0,0.6);
+}
+
+@theme {
+  /* Only design-system colors and text sizes are available, no Tailwind defaults. */
+  --color-*: initial;
+  --text-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-sunken: var(--c-sunken);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-ink: var(--c-ink);
+  --color-ink-muted: var(--c-ink-muted);
+  --color-ink-subtle: var(--c-ink-subtle);
+  --color-accent: var(--c-accent);
+  --color-on-accent: var(--c-on-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-accent-ink: var(--c-accent-ink);
+  --color-positive: var(--c-positive);
+  --color-positive-soft: var(--c-positive-soft);
+  --color-negative: var(--c-negative);
+  --color-negative-soft: var(--c-negative-soft);
+  --color-warning: var(--c-warning);
+  --color-pool-from: var(--c-pool-from);
+  --color-pool-to: var(--c-pool-to);
+  --color-on-pool: var(--c-on-pool);
+  --color-focus: var(--c-focus);
+  --shadow-card: var(--s-card);
+  --shadow-pool: var(--s-pool);
+  --shadow-sheet: var(--s-sheet);
+  --font-sans: "Geist Variable", "Geist", "SF Pro Text", system-ui, sans-serif;
+  --text-amount-hero: 44px;
+  --text-amount-hero--line-height: 48px;
+  --text-amount-hero--font-weight: 300;
+  --text-amount-hero--letter-spacing: -0.03em;
+  --text-amount-lg: 28px;
+  --text-amount-lg--line-height: 32px;
+  --text-amount-lg--font-weight: 400;
+  --text-amount-lg--letter-spacing: -0.02em;
+  --text-amount: 17px;
+  --text-amount--line-height: 22px;
+  --text-amount--font-weight: 500;
+  --text-amount--letter-spacing: -0.01em;
+  --text-title: 24px;
+  --text-title--line-height: 30px;
+  --text-title--font-weight: 600;
+  --text-title--letter-spacing: -0.02em;
+  --text-heading: 17px;
+  --text-heading--line-height: 24px;
+  --text-heading--font-weight: 600;
+  --text-heading--letter-spacing: -0.01em;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-body--font-weight: 400;
+  --text-label: 13px;
+  --text-label--line-height: 18px;
+  --text-label--font-weight: 500;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--font-weight: 400;
+  --spacing: 4px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-full: 999px;
+}

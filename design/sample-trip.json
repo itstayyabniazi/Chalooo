@@ -1,0 +1,259 @@
+{
+  "trip": {
+    "name": "Swat Trip",
+    "currency": "PKR",
+    "members": [
+      {
+        "id": "tayyab",
+        "name": "Tayyab",
+        "is_viewer": true
+      },
+      {
+        "id": "taha",
+        "name": "Taha"
+      },
+      {
+        "id": "ahmed",
+        "name": "Ahmed"
+      },
+      {
+        "id": "waiz",
+        "name": "Waiz"
+      }
+    ],
+    "pool_enabled": true
+  },
+  "note": "All amounts in paisa (1 rupee = 100 paisa). The pool is an internal member with id 'pool'. This trip is the one used in every design screen, so the app's numbers must match these exactly.",
+  "entries": [
+    {
+      "type": "deposit",
+      "date": "2026-09-23",
+      "member": "tayyab",
+      "amount": 1000000
+    },
+    {
+      "type": "deposit",
+      "date": "2026-09-23",
+      "member": "taha",
+      "amount": 1000000
+    },
+    {
+      "type": "deposit",
+      "date": "2026-09-23",
+      "member": "ahmed",
+      "amount": 1000000
+    },
+    {
+      "type": "deposit",
+      "date": "2026-09-23",
+      "member": "waiz",
+      "amount": 1400000
+    },
+    {
+      "type": "pool_spend",
+      "date": "2026-09-23",
+      "title": "Hotel, Kalam",
+      "amount": 1840000,
+      "spent_by": "tayyab",
+      "split": {
+        "mode": "equal",
+        "members": [
+          "tayyab",
+          "taha",
+          "ahmed",
+          "waiz"
+        ]
+      }
+    },
+    {
+      "type": "pool_spend",
+      "date": "2026-09-23",
+      "title": "Petrol, Mingora",
+      "amount": 379000,
+      "spent_by": "tayyab",
+      "split": {
+        "mode": "equal",
+        "members": [
+          "tayyab",
+          "taha",
+          "ahmed",
+          "waiz"
+        ]
+      }
+    },
+    {
+      "type": "expense",
+      "date": "2026-09-25",
+      "title": "Guest house, Malam Jabba",
+      "amount": 1200000,
+      "paid_by": "tayyab",
+      "split": {
+        "mode": "equal",
+        "members": [
+          "tayyab",
+          "taha",
+          "ahmed",
+          "waiz"
+        ]
+      }
+    },
+    {
+      "type": "expense",
+      "date": "2026-09-25",
+      "title": "Dinner at Marghazar",
+      "amount": 327000,
+      "paid_by": "tayyab",
+      "split": {
+        "mode": "equal",
+        "members": [
+          "tayyab",
+          "taha",
+          "ahmed",
+          "waiz"
+        ]
+      }
+    },
+    {
+      "type": "expense",
+      "date": "2026-09-25",
+      "title": "Petrol",
+      "amount": 330000,
+      "paid_by": "tayyab",
+      "split": {
+        "mode": "equal",
+        "members": [
+          "tayyab",
+          "taha"
+        ]
+      }
+    },
+    {
+      "type": "handover",
+      "date": "2026-09-25",
+      "from": "tayyab",
+      "to": "ahmed",
+      "amount": 2181000,
+      "note": "Pool cash custody only. No effect on balances."
+    },
+    {
+      "type": "pool_spend",
+      "date": "2026-09-26",
+      "title": "Jeep to Mahodand",
+      "amount": 681000,
+      "spent_by": "ahmed",
+      "split": {
+        "mode": "equal",
+        "members": [
+          "tayyab",
+          "taha",
+          "ahmed",
+          "waiz"
+        ]
+      }
+    },
+    {
+      "type": "expense",
+      "date": "2026-09-26",
+      "title": "Peaches",
+      "amount": 260000,
+      "paid_by": "tayyab",
+      "split": {
+        "mode": "exact",
+        "amounts": {
+          "tayyab": 130000,
+          "taha": 130000
+        }
+      }
+    },
+    {
+      "type": "pool_spend",
+      "date": "2026-09-27",
+      "title": "Meals, day 2 and 3",
+      "amount": 920000,
+      "spent_by": "ahmed",
+      "split": {
+        "mode": "equal",
+        "members": [
+          "tayyab",
+          "taha",
+          "ahmed",
+          "waiz"
+        ]
+      }
+    },
+    {
+      "type": "expense",
+      "date": "2026-09-27",
+      "title": "Snacks",
+      "amount": 120000,
+      "paid_by": "waiz",
+      "split": {
+        "mode": "equal",
+        "members": [
+          "tayyab",
+          "taha",
+          "ahmed",
+          "waiz"
+        ]
+      }
+    }
+  ],
+  "expected": {
+    "pool": {
+      "collected": 4400000,
+      "spent": 3820000,
+      "left": 580000,
+      "holder": "ahmed"
+    },
+    "trip_total_shares": 5467000,
+    "members": {
+      "tayyab": {
+        "paid": 3117000,
+        "share": 1661750,
+        "balance": 1455250
+      },
+      "taha": {
+        "paid": 1000000,
+        "share": 1661750,
+        "balance": -661750
+      },
+      "ahmed": {
+        "paid": 1000000,
+        "share": 1366750,
+        "balance": -366750
+      },
+      "waiz": {
+        "paid": 1520000,
+        "share": 1366750,
+        "balance": 153250
+      },
+      "pool": {
+        "balance": -580000
+      }
+    },
+    "balances_sum": 0,
+    "settlement_payments": [
+      {
+        "from": "taha",
+        "to": "tayyab",
+        "amount": 661750
+      },
+      {
+        "from": "pool",
+        "to": "tayyab",
+        "amount": 580000,
+        "note": "Handed over by the pool's current holder (ahmed)"
+      },
+      {
+        "from": "ahmed",
+        "to": "tayyab",
+        "amount": 213500
+      },
+      {
+        "from": "ahmed",
+        "to": "waiz",
+        "amount": 153250
+      }
+    ]
+  }
+}
