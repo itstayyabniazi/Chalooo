@@ -29,7 +29,8 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
     const previouslyFocused = document.activeElement as HTMLElement | null
     const { overflow } = document.body.style
     document.body.style.overflow = 'hidden'
-    panelRef.current?.focus()
+    // Keep focus on a field that asked for it (autoFocus); otherwise focus the sheet.
+    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus()
 
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onCloseRef.current()

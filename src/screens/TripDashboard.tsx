@@ -1,5 +1,5 @@
 import { CaretRight, Plus, Receipt, UserPlus } from '@phosphor-icons/react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { AvatarStack } from '../components/AvatarStack'
 import { BalanceRow } from '../components/BalanceRow'
 import { Button } from '../components/Button'
@@ -10,12 +10,16 @@ import { PoolCard } from '../components/PoolCard'
 import { BottomBar, ButtonBadge, Screen, ScreenHeader } from '../components/Screen'
 import { useTripView, type TripView } from '../data/tripView'
 import { formatRs, POOL_ID } from '../lib/money'
+import type { EntryTab } from './entry/createEntries'
+import { EntrySheet } from './entry/EntrySheet'
 import NotFound from './NotFound'
 
 export default function TripDashboard() {
   const { tripId } = useParams()
   const view = useTripView(tripId)
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
   if (!view) return <NotFound />
 
   const { trip, members, entries, totals, me, nameOf } = view
@@ -27,8 +31,14 @@ export default function TripDashboard() {
   const recent = entries.slice(-4).reverse()
   const ctx = { viewerId: me?.id ?? null, nameOf }
 
-  // Entry sheets arrive in the next part of Step 4.
-  const openEntry = (tab: 'expense' | 'deposit') => navigate(`/trip/${trip.id}?add=${tab}`)
+  // The open sheet lives in the URL (?add=deposit), so the phone's back button closes it.
+  const addParam = params.get('add')
+  const entryTab: EntryTab = addParam === 'deposit' || addParam === 'pool' ? addParam : 'expense'
+  const canEdit = me !== null && me.role !== 'viewer'
+  const openEntry = (tab: EntryTab) => setParams({ add: tab })
+  // Go back if we opened the sheet ourselves; if the app was opened on this URL, just clear it.
+  const closeSheet = () => (location.key === 'default' ? setParams({}, { replace: true }) : navigate(-1))
+  const switchTab = (tab: EntryTab) => setParams({ add: tab }, { replace: true })
 
   return (
     <Screen withBottomBar>
@@ -56,7 +66,7 @@ export default function TripDashboard() {
             holderName={nameOf(pool.holder)}
             holderIsYou={pool.holder === me?.id}
             onDetails={() => navigate(`/trip/${trip.id}/pool`)}
-            onDeposit={() => openEntry('deposit')}
+            onDeposit={canEdit ? () => openEntry('deposit') : undefined}
           />
         ))}
 
@@ -116,13 +126,17 @@ export default function TripDashboard() {
         <Button className="flex-1" onClick={() => navigate(`/trip/${trip.id}/settle`)}>
           Settle up
         </Button>
-        <Button variant="primary" className="flex-[1.4]" onClick={() => openEntry('expense')}>
-          Add expense
-          <ButtonBadge>
-            <Plus size={16} />
-          </ButtonBadge>
-        </Button>
+        {canEdit && (
+          <Button variant="primary" className="flex-[1.4]" onClick={() => openEntry('expense')}>
+            Add expense
+            <ButtonBadge>
+              <Plus size={16} />
+            </ButtonBadge>
+          </Button>
+        )}
       </BottomBar>
+
+      <EntrySheet view={view} open={addParam !== null} tab={entryTab} onTabChange={switchTab} onClose={closeSheet} />
     </Screen>
   )
 }
