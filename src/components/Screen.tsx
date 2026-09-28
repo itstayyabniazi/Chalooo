@@ -22,18 +22,20 @@ export function Screen({ children, withBottomBar, className }: { children: React
 interface ScreenHeaderProps {
   title: string
   subtitle?: string
-  /** Where the back button goes. Omit for no back button. */
+  /** Where the back button goes. Omit (and onBack) for no back button. */
   backTo?: string
+  /** Custom back behaviour, e.g. going back in history. */
+  onBack?: () => void
   backLabel?: string
   action?: ReactNode
 }
 
-export function ScreenHeader({ title, subtitle, backTo, backLabel = 'Back', action }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, backTo, onBack, backLabel = 'Back', action }: ScreenHeaderProps) {
   const navigate = useNavigate()
   return (
     <header className="flex items-center gap-3">
-      {backTo && (
-        <IconButton label={backLabel} onClick={() => navigate(backTo)}>
+      {(backTo || onBack) && (
+        <IconButton label={backLabel} onClick={() => (onBack ? onBack() : navigate(backTo!))}>
           <CaretLeft size={20} />
         </IconButton>
       )}

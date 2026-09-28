@@ -5,6 +5,9 @@ import { StoreProvider } from './data/store'
 import BuildingBlocks from './screens/BuildingBlocks'
 import Home from './screens/Home'
 import NotFound from './screens/NotFound'
+import Activity from './screens/activity/Activity'
+import EntryDetails from './screens/entry/EntryDetails'
+import PoolDetails from './screens/pool/PoolDetails'
 import SettleUp from './screens/settle/SettleUp'
 import TripDashboard from './screens/TripDashboard'
 
@@ -18,6 +21,9 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/trip/:tripId" element={<TripDashboard />} />
             <Route path="/trip/:tripId/settle" element={<SettleUp />} />
+            <Route path="/trip/:tripId/pool" element={<PoolDetails />} />
+            <Route path="/trip/:tripId/activity" element={<Activity />} />
+            <Route path="/trip/:tripId/entry/:entryId" element={<EntryDetails />} />
             <Route path="/blocks" element={<BuildingBlocks />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

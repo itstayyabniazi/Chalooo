@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { currentUser, seedData, type AppData } from './seed'
+import { STORAGE_KEY, VIEW_AS_KEY } from './devParams'
 import { StoreContext } from './storeContext'
 import type { Entry, Member, PaymentRecord, Profile, Trip } from './types'
 
@@ -13,16 +14,12 @@ import type { Entry, Member, PaymentRecord, Profile, Trip } from './types'
 function devViewer(profiles: Profile[]): Profile {
   if (!import.meta.env.DEV) return currentUser
   try {
-    const asParam = new URLSearchParams(window.location.search).get('as')
-    if (asParam) sessionStorage.setItem('chalooo-as', asParam)
-    const key = sessionStorage.getItem('chalooo-as')
+    const key = sessionStorage.getItem(VIEW_AS_KEY)
     return profiles.find((p) => p.id === `user-${key}`) ?? currentUser
   } catch {
     return currentUser
   }
 }
-
-const STORAGE_KEY = 'chalooo-local-data-v1'
 
 /**
  * Until Supabase is connected, changes are kept in this browser so they
@@ -30,7 +27,6 @@ const STORAGE_KEY = 'chalooo-local-data-v1'
  */
 function loadData(): AppData {
   try {
-    if (new URLSearchParams(window.location.search).has('reset')) localStorage.removeItem(STORAGE_KEY)
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved) return JSON.parse(saved) as AppData
   } catch {
@@ -80,13 +76,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [me.id])
 
-  const deleteEntry = useCallback((entryId: string) => {
-    const now = new Date().toISOString()
-    setData((d) => ({
-      ...d,
-      entries: d.entries.map((e) => (e.id === entryId ? { ...e, deletedAt: now, updatedAt: now } : e)),
-    }))
-  }, [])
+  const deleteEntry = useCallback(
+    (entryId: string) => {
+      const now = new Date().toISOString()
+      setData((d) => {
+        const before = d.entries.find((e) => e.id === entryId)
+        if (!before) return d
+        return {
+          ...d,
+          entries: d.entries.map((e) => (e.id === entryId ? { ...e, deletedAt: now, updatedAt: now } : e)),
+          activityLog: [
+            ...d.activityLog,
+            { id: crypto.randomUUID(), tripId: before.tripId, entryId, actorUserId: me.id, action: 'delete', before, after: null, createdAt: now },
+          ],
+        }
+      })
+    },
+    [me.id],
+  )
 
   const createTrip = useCallback((trip: Trip, members: Member[]) => {
     setData((d) => ({ ...d, trips: [...d.trips, trip], members: [...d.members, ...members] }))

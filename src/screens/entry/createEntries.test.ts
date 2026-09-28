@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { seedData } from '../../data/seed'
 import { buildTripView } from '../../data/tripView'
 import { balancesSum, splitEqual } from '../../lib/money'
-import { createEntries, type EntryFormValues } from './createEntries'
+import { createEntries, editedEntry, paisaToTyped, type EntryFormValues } from './createEntries'
 
 const people = ['tayyab', 'taha', 'ahmed', 'waiz']
 const now = new Date(2026, 8, 28, 12, 0)
@@ -63,5 +63,27 @@ describe('createEntries', () => {
     const a = createEntries(form({}), now)[0]
     const b = createEntries(form({}), now)[0]
     expect(a.id).not.toBe(b.id)
+  })
+})
+
+describe('editing', () => {
+  it('shows paisa the way the amount field does', () => {
+    expect(paisaToTyped(327000)).toBe('3,270')
+    expect(paisaToTyped(81750)).toBe('817.50')
+    expect(paisaToTyped(5)).toBe('0.05')
+  })
+
+  it('keeps the id, category and date, and changes the rest', () => {
+    const data = seedData()
+    const dinner = data.entries.find((e) => e.title === 'Dinner at Marghazar')!
+    const people3 = ['tayyab', 'taha', 'ahmed']
+    const edited = editedEntry(
+      dinner,
+      form({ amount: 330000, title: 'Dinner', split: { split: { mode: 'equal', members: people3 }, shares: splitEqual(330000, people3) } }),
+      now,
+    )
+    expect(edited).toMatchObject({ id: dinner.id, category: 'food', date: dinner.date, amount: 330000, title: 'Dinner', paidBy: 'tayyab' })
+    expect(edited.shares).toHaveLength(3)
+    expect(edited.updatedAt).toBe(now.toISOString())
   })
 })

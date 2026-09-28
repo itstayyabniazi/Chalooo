@@ -10,9 +10,10 @@ import type { EntryTab } from './createEntries'
 import { Sheet } from '../../components/Sheet'
 import { useStore } from '../../data/storeContext'
 import type { TripView } from '../../data/tripView'
+import type { Entry } from '../../data/types'
 import { buildSplit, expenseSummary, poolSpendSummary, type SplitDraft } from '../../lib/entryForm'
 import { formatRs, parseRupees, POOL_ID } from '../../lib/money'
-import { createEntries } from './createEntries'
+import { createEntries, editedEntry, paisaToTyped } from './createEntries'
 import { SplitEditor } from './SplitEditor'
 
 interface EntrySheetProps {
@@ -21,10 +22,15 @@ interface EntrySheetProps {
   tab: EntryTab
   onTabChange: (tab: EntryTab) => void
   onClose: () => void
+  /** Editing an existing entry instead of adding one. */
+  editing?: Entry | null
 }
 
-/** "New entry" sheet: Expense (03), Deposit (14) and From pool (15). */
-export function EntrySheet({ view, open, tab, onTabChange, onClose }: EntrySheetProps) {
+const tabOf = (e: Entry): EntryTab => (e.type === 'deposit' ? 'deposit' : e.type === 'pool_spend' ? 'pool' : 'expense')
+const editTitles: Record<EntryTab, string> = { expense: 'Edit expense', deposit: 'Edit deposit', pool: 'Edit pool spend' }
+
+/** "New entry" sheet: Expense (03), Deposit (14) and From pool (15). Also used to edit an entry. */
+export function EntrySheet({ view, open, tab, onTabChange, onClose, editing = null }: EntrySheetProps) {
   const poolEnabled = view.trip.poolEnabled
   // A new form each time the sheet opens, but kept while it slides away.
   const [session, setSession] = useState(0)
@@ -34,8 +40,15 @@ export function EntrySheet({ view, open, tab, onTabChange, onClose }: EntrySheet
     if (open) setSession((n) => n + 1)
   }
   return (
-    <Sheet open={open} onClose={onClose} title={poolEnabled ? 'New entry' : 'New expense'}>
-      <EntryForm key={session} view={view} tab={poolEnabled ? tab : 'expense'} onTabChange={onTabChange} onSaved={onClose} />
+    <Sheet open={open} onClose={onClose} title={editing ? editTitles[tabOf(editing)] : poolEnabled ? 'New entry' : 'New expense'}>
+      <EntryForm
+        key={session}
+        view={view}
+        tab={editing ? tabOf(editing) : poolEnabled ? tab : 'expense'}
+        onTabChange={onTabChange}
+        onSaved={onClose}
+        editing={editing}
+      />
     </Sheet>
   )
 }
@@ -45,10 +58,32 @@ interface EntryFormProps {
   tab: EntryTab
   onTabChange: (tab: EntryTab) => void
   onSaved: () => void
+  editing: Entry | null
 }
 
-function EntryForm({ view, tab, onTabChange, onSaved }: EntryFormProps) {
-  const { me: user, addEntry } = useStore()
+/** The split controls' starting state: everyone equally, or the entry being edited. */
+function initialDraft(memberOrder: string[], editing: Entry | null): SplitDraft {
+  const draft: SplitDraft = {
+    mode: 'equal',
+    selected: memberOrder,
+    exact: {},
+    weights: Object.fromEntries(memberOrder.map((id) => [id, 1])),
+  }
+  const split = editing?.split
+  if (!split) return draft
+  if (split.mode === 'equal') return { ...draft, selected: split.members }
+  if (split.mode === 'exact') {
+    return { ...draft, mode: 'exact', exact: Object.fromEntries(split.amounts.map((a) => [a.memberId, paisaToTyped(a.amount)])) }
+  }
+  return {
+    ...draft,
+    mode: 'shares',
+    weights: Object.fromEntries(memberOrder.map((id) => [id, split.weights.find((w) => w.memberId === id)?.weight ?? 0])),
+  }
+}
+
+function EntryForm({ view, tab, onTabChange, onSaved, editing }: EntryFormProps) {
+  const { me: user, addEntry, updateEntry } = useStore()
   const { trip, members, me, nameOf, totals } = view
   const pool = totals.pool
   const people = members.map((m) => ({ id: m.id, name: m.name, isYou: m.id === me?.id }))
@@ -56,19 +91,14 @@ function EntryForm({ view, tab, onTabChange, onSaved }: EntryFormProps) {
   const holder = pool?.holder ?? trip.createdBy
 
   // Shared by all tabs, so switching tabs keeps what was typed.
-  const [amountText, setAmountText] = useState('')
-  const [title, setTitle] = useState('')
-  const [note, setNote] = useState('')
-  const [paidBy, setPaidBy] = useState(me?.id ?? memberOrder[0])
-  const [depositor, setDepositor] = useState(me?.id ?? memberOrder[0])
+  const [amountText, setAmountText] = useState(editing ? paisaToTyped(editing.amount) : '')
+  const [title, setTitle] = useState(editing?.type === 'deposit' ? '' : (editing?.title ?? ''))
+  const [note, setNote] = useState(editing?.note ?? '')
+  const [paidBy, setPaidBy] = useState(editing?.paidBy ?? me?.id ?? memberOrder[0])
+  const [depositor, setDepositor] = useState(editing?.paidBy ?? me?.id ?? memberOrder[0])
   const [cashWith, setCashWith] = useState(holder)
-  const [spentBy, setSpentBy] = useState(holder)
-  const [draft, setDraft] = useState<SplitDraft>({
-    mode: 'equal',
-    selected: memberOrder,
-    exact: {},
-    weights: Object.fromEntries(memberOrder.map((id) => [id, 1])),
-  })
+  const [spentBy, setSpentBy] = useState(editing?.spentBy ?? holder)
+  const [draft, setDraft] = useState<SplitDraft>(() => initialDraft(memberOrder, editing))
 
   const amount = parseRupees(amountText)
   const needsSplit = tab !== 'deposit'
@@ -84,11 +114,11 @@ function EntryForm({ view, tab, onTabChange, onSaved }: EntryFormProps) {
           ? split.reason
           : null
 
-  const saveLabel = { expense: 'Save expense', deposit: 'Save deposit', pool: 'Save pool spend' }[tab]
+  const saveLabel = editing ? 'Save changes' : { expense: 'Save expense', deposit: 'Save deposit', pool: 'Save pool spend' }[tab]
 
   function save() {
     if (problem || amount === null) return
-    const entries = createEntries({
+    const form = {
       tab,
       tripId: trip.id,
       userId: user.id,
@@ -99,9 +129,10 @@ function EntryForm({ view, tab, onTabChange, onSaved }: EntryFormProps) {
       depositor,
       spentBy,
       split: split.ok ? split : null,
-      handover: tab === 'deposit' && cashWith !== holder ? { from: holder, to: cashWith, poolLeft: pool?.left ?? 0 } : null,
-    })
-    entries.forEach(addEntry)
+      handover: !editing && tab === 'deposit' && cashWith !== holder ? { from: holder, to: cashWith, poolLeft: pool?.left ?? 0 } : null,
+    }
+    if (editing) updateEntry(editedEntry(editing, form))
+    else createEntries(form).forEach(addEntry)
     onSaved()
   }
 
@@ -122,7 +153,7 @@ function EntryForm({ view, tab, onTabChange, onSaved }: EntryFormProps) {
 
   return (
     <>
-      {trip.poolEnabled && (
+      {trip.poolEnabled && !editing && (
         <SegmentedControl
           label="Entry type"
           value={tab}
@@ -140,19 +171,21 @@ function EntryForm({ view, tab, onTabChange, onSaved }: EntryFormProps) {
       {tab === 'deposit' ? (
         <>
           <FieldGroup label="Who put money in">{personChips(depositor, setDepositor)}</FieldGroup>
+          {!editing && (
           <FieldGroup
             label="Who has the cash now"
             aside={<span className="text-caption text-ink-subtle">{holder === me?.id ? "You're" : `${nameOf(holder)} is`} holding the pool</span>}
           >
             {personChips(cashWith, setCashWith)}
           </FieldGroup>
+          )}
           <TextField
             label="Note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder='Optional, like "Top-up for day 4"'
           />
-          {pool && amount !== null && (
+          {pool && amount !== null && !editing && (
             <InfoNote pool>
               Pool goes from {formatRs(pool.left)} to {formatRs(pool.left + amount)}
             </InfoNote>
