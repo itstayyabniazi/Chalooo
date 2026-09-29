@@ -141,6 +141,9 @@ activity_log      id, trip_id, entry_id, actor_user_id, action, before (jsonb), 
 - Roles: **owner** (manage members, reset link, delete trip), **editor** (add and edit entries, the default for joiners), **viewer** (read only).
 - Friends who never join still appear in the ledger; others add entries for them.
 - If Google sign-in fails inside an in-app browser (Instagram and similar), show an "Open in Chrome" prompt.
+- **Google OAuth status (set up 2026-09-29):** Google Cloud project `Chalooo`, app in **Testing** mode. Only emails on the Audience → Test users list can sign in (max 100). Publishing needs a home page, privacy policy link and verified domain, so it waits until after the Vercel deploy (Step 9). Do not upload the logo to Google before then: a logo forces app verification. At Step 9, add the Vercel URL to the OAuth client's JavaScript origins and to Supabase → Authentication → URL Configuration.
+- Supabase keys: the URL and **publishable** key live in `.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`). Never use or ask for the secret key in the app.
+- The database is defined in `supabase/migrations/`. Tayyab runs new migrations by pasting them into the Supabase SQL Editor. `supabase/schema.test.ts` runs them in PGlite first.
 
 ---
 
