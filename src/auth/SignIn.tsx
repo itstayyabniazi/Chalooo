@@ -40,9 +40,7 @@ export default function SignIn() {
   return (
     <Screen className="justify-between pt-16 pb-10">
       <div className="flex flex-col gap-4">
-        <span aria-hidden="true" className="grid size-14 place-items-center rounded-[18px] bg-accent text-[26px] font-semibold text-on-accent">
-          C
-        </span>
+        <img src="/favicon.svg" alt="" width={56} height={56} className="size-14" />
         <h1 className="text-[32px] leading-9 font-semibold tracking-[-0.03em]">Chalooo</h1>
         <p className="max-w-[300px] text-body text-ink-muted">
           {joining
