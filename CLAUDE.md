@@ -223,7 +223,7 @@ Work through these in order. Stop after each step, run the app, and let Tayyab c
 5. **Supabase:** create the project (walk Tayyab through it), tables, RLS policies, Google sign-in.
 6. **Connect screens to Supabase:** real trips, members, entries, payments, payment accounts, Realtime updates.
 7. **Invites:** invite link, join flow, name claiming, roles, reset link. (Done 2026-09-30: joining runs through server functions; migration `0003_owner_tools.sql` replaces the owner's direct table writes with `add_member`, `set_member_role` and `set_invite_role`. The owner manages people and deletes the trip from the Invite sheet. The page someone signs in from is remembered, so invite links survive the Google round trip.)
-8. **Offline:** PWA install, Dexie queue, Waiting to sync states, sync on reconnect.
+8. **Offline:** PWA install, Dexie queue, Waiting to sync states, sync on reconnect. (Done 2026-09-30: `src/data/offline/`. Entry saves, deletes and payment taps go to a Dexie outbox and upload in order; the screen shows server data with the outbox replayed on top. The last server data is cached in Dexie so the app opens offline. Icons come from `scripts/app-icons.mjs`. The dashboard keeps the pool card and balances while offline instead of design 11's reduced layout. Service workers only run in the production build, not `npm run dev`.)
 9. **Deploy:** Vercel, environment variables, Supabase keep-alive workflow.
 10. **Test with the real group** on a café outing before the next trip.
 

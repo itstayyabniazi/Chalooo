@@ -16,7 +16,7 @@ even with patchy signal in the mountains.
 ![Vite](https://img.shields.io/badge/Vite-8-5250d8?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-5250d8?logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-5250d8?logo=supabase&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-183%20passing-08766f)
+![Tests](https://img.shields.io/badge/tests-190%20passing-08766f)
 ![PWA](https://img.shields.io/badge/PWA-installable-5250d8)
 
 <br />
@@ -183,9 +183,11 @@ All screenshots use the built-in sample data (the Swat Trip).
 - **Row Level Security on every table.** You can only read a trip if you have a member row in it, and viewers can read but never write.
 - **Server-side rules.** Creating trips, joining with a code, saving entries (split shares must add up), and moving payments between statuses all go through Postgres functions that check who is asking.
 - **Payment accounts stay private.** Someone else can see your accounts only while they have an open payment to you.
-- **Tested for real.** 16 database tests run the actual SQL migrations in an in-process Postgres (PGlite), acting as the owner, an editor, a viewer, a stranger and an anonymous visitor.
+- **Tested for real.** 22 database tests run the actual SQL migrations in an in-process Postgres (PGlite), acting as the owner, an editor, a viewer, a stranger and an anonymous visitor.
 
-### Offline-ready by design
+### Works offline
+- **Add entries with no signal.** Saves, edits, deletes and payment taps wait in a queue on the phone (IndexedDB) with a *Waiting to sync* tag, and upload in order when signal returns.
+- **Opens with no signal.** Installable app; the app and the last synced data are kept on the phone.
 - **No duplicates on sync.** Entries get their id on the phone (UUID), so an entry made offline syncs exactly once.
 - **Offline times kept.** An entry keeps the time it was added on the phone, even if it reaches the server hours later.
 - **No clashes.** The ledger is append-only, so two people adding entries never clash.
@@ -266,8 +268,8 @@ src/
 - [x] **4. Every screen**, on sample data
 - [x] **5. Supabase:** database, Row Level Security and Google sign-in
 - [x] **6. Real data:** screens connected to Supabase, with live updates
-- [ ] **7. Invites on the server:** the join flow end to end with friends' phones
-- [ ] **8. Offline:** installable PWA, entries queued on the phone, sync on reconnect
+- [x] **7. Invites on the server:** join, claim a name, roles, owner tools, all checked by the database
+- [x] **8. Offline:** installable PWA, entries queued on the phone, sync on reconnect
 - [ ] **9. Deploy:** Vercel, plus a keep-alive for the free Supabase plan
 - [ ] **10. Real-world test** with the group on a café outing
 

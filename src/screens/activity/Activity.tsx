@@ -10,6 +10,7 @@ import { Screen, ScreenHeader } from '../../components/Screen'
 import { SegmentedControl } from '../../components/SegmentedControl'
 import { Pill } from '../../components/Tag'
 import { Tile } from '../../components/Tile'
+import { useStore } from '../../data/storeContext'
 import { useTripView } from '../../data/tripView'
 import type { Entry } from '../../data/types'
 import { buildFeed, depositBreakdown, type ActivityFilter } from '../../lib/activityFeed'
@@ -29,6 +30,7 @@ const filters: { value: ActivityFilter; label: string }[] = [
 export default function Activity() {
   const { tripId } = useParams()
   const view = useTripView(tripId)
+  const { sync } = useStore()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<ActivityFilter>('all')
   const [searching, setSearching] = useState(false)
@@ -101,6 +103,7 @@ export default function Activity() {
                     key={item.entry.id}
                     entry={item.entry}
                     ctx={ctx}
+                    unsynced={sync.unsynced.has(item.entry.id)}
                     onClick={() => navigate(`/trip/${trip.id}/entry/${item.entry.id}`)}
                   />
                 )

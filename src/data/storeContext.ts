@@ -21,6 +21,15 @@ export interface JoinPreview {
   members: { id: string; name: string; claimed: boolean }[]
 }
 
+/** Offline state, for the Waiting to sync tags and the offline banner. */
+export interface SyncInfo {
+  online: boolean
+  /** Entries with changes saved on this phone but not on the server yet. */
+  unsynced: ReadonlySet<string>
+  /** When data last came from the server (ISO), or null if never / not synced. */
+  syncedAt: string | null
+}
+
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
 
 export interface Store {
@@ -28,6 +37,7 @@ export interface Store {
   me: Profile
   /** 'local' runs on sample data in this browser; 'remote' is Supabase. */
   mode: 'local' | 'remote'
+  sync: SyncInfo
   /** A problem saving something, shown at the bottom of the screen. */
   notice: string | null
   dismissNotice: () => void

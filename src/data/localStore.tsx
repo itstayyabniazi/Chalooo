@@ -8,11 +8,12 @@ import type { PaymentStatus } from '../lib/money'
 import { buildNewTrip } from '../screens/trip/newTrip'
 import { STORAGE_KEY, VIEW_AS_KEY } from './devParams'
 import * as invites from './invites'
+import { useOnline } from './offline/useOnline'
 import * as ops from './ops'
 import { usePhonePreferences } from './preferences'
 import { currentUser, seedData, type AppData } from './seed'
 import type { SettleRow } from './settleRows'
-import { fail, ok, StoreContext, type JoinPreview, type NewTrip, type Result, type Store } from './storeContext'
+import { fail, ok, StoreContext, type JoinPreview, type NewTrip, type Result, type Store, type SyncInfo } from './storeContext'
 import type { Entry, PaymentAccount, Profile } from './types'
 
 /** Developer helper: ?as=taha shows the app as Taha (remembered for the tab). A new name becomes a new person. */
@@ -41,6 +42,10 @@ function loadData(): AppData {
   return seedData()
 }
 
+// Sample data lives only in this browser, but going offline still behaves like
+// the real app: entries added meanwhile show Waiting to sync until signal returns.
+const FAKE_UPLOAD_MS = 800
+
 export function LocalStoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(() => {
     const loaded = loadData()
@@ -50,6 +55,22 @@ export function LocalStoreProvider({ children }: { children: ReactNode }) {
   const [viewerId] = useState(() => devViewer(data.profiles).id)
   const me = data.profiles.find((p) => p.id === viewerId) ?? currentUser
   const [preferences, setPreferences] = usePhonePreferences(viewerId)
+  const online = useOnline()
+  const [unsynced, setUnsynced] = useState<ReadonlySet<string>>(new Set())
+  const [syncedAt, setSyncedAt] = useState(() => new Date().toISOString())
+  const markUnsynced = useCallback((id: string) => {
+    if (!navigator.onLine) setUnsynced((ids) => new Set(ids).add(id))
+  }, [])
+  // Back online: "upload" after a moment.
+  useEffect(() => {
+    if (!online) return
+    const timer = setTimeout(() => {
+      setUnsynced(new Set())
+      setSyncedAt(new Date().toISOString())
+    }, FAKE_UPLOAD_MS)
+    return () => clearTimeout(timer)
+  }, [online])
+  const sync = useMemo<SyncInfo>(() => ({ online, unsynced, syncedAt }), [online, unsynced, syncedAt])
 
   useEffect(() => {
     try {
@@ -79,14 +100,24 @@ export function LocalStoreProvider({ children }: { children: ReactNode }) {
       data,
       me,
       mode: 'local',
+      sync,
       notice: null,
       dismissNotice: () => {},
       preferences,
       setPreferences,
 
-      addEntry: (entry: Entry) => setData((d) => ops.addEntry(d, entry)),
-      updateEntry: (entry: Entry) => setData((d) => ops.updateEntry(d, entry, viewerId)),
-      deleteEntry: (entryId: string) => setData((d) => ops.deleteEntry(d, entryId, viewerId, new Date().toISOString())),
+      addEntry: (entry: Entry) => {
+        markUnsynced(entry.id)
+        setData((d) => ops.addEntry(d, entry))
+      },
+      updateEntry: (entry: Entry) => {
+        markUnsynced(entry.id)
+        setData((d) => ops.updateEntry(d, entry, viewerId))
+      },
+      deleteEntry: (entryId: string) => {
+        markUnsynced(entryId)
+        setData((d) => ops.deleteEntry(d, entryId, viewerId, new Date().toISOString()))
+      },
       setPaymentStatus: (tripId: string, row: SettleRow, status: PaymentStatus) =>
         setData((d) => ops.setPaymentStatus(d, tripId, row, status, new Date())),
 
@@ -130,7 +161,7 @@ export function LocalStoreProvider({ children }: { children: ReactNode }) {
         attempt((d) => ({ data: invites.setMemberRole(d, memberId, role, viewerId), value: undefined })),
       deleteTrip: async (tripId: string) => attempt((d) => ({ data: invites.deleteTrip(d, tripId, viewerId), value: undefined })),
     }
-  }, [data, me, viewerId, preferences, setPreferences, attempt])
+  }, [data, me, viewerId, preferences, setPreferences, attempt, sync, markUnsynced])
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
 }

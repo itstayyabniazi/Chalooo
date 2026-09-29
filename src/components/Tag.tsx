@@ -1,4 +1,4 @@
-import { Check, Clock } from '@phosphor-icons/react'
+import { Check, Clock, CloudSlash } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 
@@ -47,8 +47,8 @@ export function PaymentTag({ status }: { status: 'waiting' | 'received' }) {
 /** Shown on entries saved offline that haven't uploaded yet. */
 export function SyncTag() {
   return (
-    <span className="inline-flex items-center gap-1 text-caption font-medium text-warning">
-      <Clock size={14} weight="regular" aria-hidden />
+    <span className="inline-flex items-center gap-1 whitespace-nowrap text-caption font-medium text-warning">
+      <CloudSlash size={16} weight="regular" aria-hidden />
       Waiting to sync
     </span>
   )

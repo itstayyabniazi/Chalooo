@@ -6,9 +6,12 @@ import { Button } from '../components/Button'
 import { Card, SectionHeader } from '../components/Card'
 import { EntryItem } from '../components/EntryItem'
 import { IconButton } from '../components/IconButton'
+import { OfflineBanner } from '../components/OfflineBanner'
 import { PoolCard } from '../components/PoolCard'
 import { BottomBar, ButtonBadge, Screen, ScreenHeader } from '../components/Screen'
+import { useStore } from '../data/storeContext'
 import { useTripView, type TripView } from '../data/tripView'
+import { momentLabel } from '../lib/dates'
 import { formatRs, POOL_ID } from '../lib/money'
 import type { EntryTab } from './entry/createEntries'
 import { EntrySheet } from './entry/EntrySheet'
@@ -21,6 +24,7 @@ export default function TripDashboard() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const location = useLocation()
+  const { sync } = useStore()
   if (!view) return <NotFound />
 
   const { trip, members, entries, totals, me, nameOf } = view
@@ -31,6 +35,7 @@ export default function TripDashboard() {
   const maxAbsBalance = Math.max(0, ...people.map((m) => Math.abs(totals.members[m.id].balance)))
   const recent = entries.slice(-4).reverse()
   const ctx = { viewerId: me?.id ?? null, nameOf }
+  const unsyncedCount = entries.filter((e) => sync.unsynced.has(e.id)).length
 
   // The open sheet lives in the URL (?add=deposit), so the phone's back button closes it.
   const addParam = params.get('add')
@@ -54,6 +59,8 @@ export default function TripDashboard() {
           </IconButton>
         }
       />
+
+      {!sync.online && <OfflineBanner unsynced={unsyncedCount} />}
 
       {pool &&
         (isEmpty ? (
@@ -84,7 +91,18 @@ export default function TripDashboard() {
       ) : (
         <>
           <section>
-            <SectionHeader title="Balances" aside={<span className="tabular-nums">Trip total {formatRs(totals.totalShares)}</span>} />
+            <SectionHeader
+              title="Balances"
+              aside={
+                unsyncedCount > 0 ? (
+                  <span className="text-caption text-ink-subtle">
+                    Includes {unsyncedCount} unsynced {unsyncedCount === 1 ? 'entry' : 'entries'}
+                  </span>
+                ) : (
+                  <span className="tabular-nums">Trip total {formatRs(totals.totalShares)}</span>
+                )
+              }
+            />
             <Card>
               {people.map((m) => {
                 const t = totals.members[m.id]
@@ -114,7 +132,13 @@ export default function TripDashboard() {
             />
             <Card>
               {recent.map((e) => (
-                <EntryItem key={e.id} entry={e} ctx={ctx} onClick={() => navigate(`/trip/${trip.id}/entry/${e.id}`)} />
+                <EntryItem
+                  key={e.id}
+                  entry={e}
+                  ctx={ctx}
+                  unsynced={sync.unsynced.has(e.id)}
+                  onClick={() => navigate(`/trip/${trip.id}/entry/${e.id}`)}
+                />
               ))}
             </Card>
           </section>
@@ -122,6 +146,12 @@ export default function TripDashboard() {
       )}
 
       {unjoined.length > 0 && <UnjoinedCard view={view} onInvite={() => setParams({ invite: '1' })} />}
+
+      {(!sync.online || unsyncedCount > 0) && sync.syncedAt && (
+        <p className="mx-1 text-caption text-ink-subtle">
+          Last synced {momentLabel(sync.syncedAt)}.{unsyncedCount > 0 && ' Friends will see these entries after they sync.'}
+        </p>
+      )}
 
       <BottomBar>
         <Button className="flex-1" onClick={() => navigate(`/trip/${trip.id}/settle`)}>
