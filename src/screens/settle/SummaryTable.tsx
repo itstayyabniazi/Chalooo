@@ -6,7 +6,8 @@ import { cn } from '../../lib/cn'
 
 const MINUS = '−'
 const signed = (n: Paisa) => (n === 0 ? '0' : `${n > 0 ? '+' : MINUS} ${formatNumber(n)}`)
-const grid = 'grid grid-cols-[1.5fr_1fr_1fr_1.1fr] items-center gap-2 px-4'
+// Fixed number columns so the header and every row line up; the name column takes the rest.
+const grid = 'grid grid-cols-[minmax(0,1fr)_4rem_4rem_5.25rem] items-center gap-x-1.5 px-3'
 
 /** Person / Paid / Share / Balance, from entries only, with the pool as its own row. */
 export function SummaryTable({ view }: { view: TripView }) {
@@ -38,11 +39,11 @@ export function SummaryTable({ view }: { view: TripView }) {
               <Avatar name={r.name} size="sm" isYou={r.isYou} isPool={r.isPool} />
               <span className="truncate">{r.name}</span>
             </span>
-            <span className="text-right text-label text-ink-muted tabular-nums">{formatNumber(r.paid)}</span>
-            <span className="text-right text-label text-ink-muted tabular-nums">{formatNumber(r.share)}</span>
+            <span className="text-right text-label whitespace-nowrap text-ink-muted tabular-nums">{formatNumber(r.paid)}</span>
+            <span className="text-right text-label whitespace-nowrap text-ink-muted tabular-nums">{formatNumber(r.share)}</span>
             <span
               className={cn(
-                'text-right text-label tabular-nums',
+                'text-right text-label whitespace-nowrap tabular-nums',
                 r.balance > 0 && 'text-positive',
                 r.balance < 0 && 'text-negative',
               )}
