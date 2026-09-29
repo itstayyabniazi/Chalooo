@@ -8,7 +8,7 @@ import { BottomBar, Screen, ScreenHeader } from '../../components/Screen'
 import { Switch } from '../../components/Switch'
 import { Tile } from '../../components/Tile'
 import { useStore } from '../../data/storeContext'
-import { buildNewTrip, suggestedFriends } from './newTrip'
+import { suggestedFriends } from './newTrip'
 
 /** New trip (09): name, who's coming, pool on or off. */
 export default function CreateTrip() {
@@ -34,11 +34,17 @@ export default function CreateTrip() {
 
   const problem = !name.trim() ? 'Give the trip a name' : null
 
-  function create() {
-    if (problem) return
-    const { trip, members } = buildNewTrip({ name, poolEnabled, me, friends })
-    createTrip(trip, members)
-    navigate(`/trip/${trip.id}`, { replace: true })
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+
+  async function create() {
+    if (problem || creating) return
+    setCreating(true)
+    setCreateError(null)
+    const result = await createTrip({ name: name.trim().replace(/\s+/g, ' '), poolEnabled, friends })
+    setCreating(false)
+    if (result.ok) navigate(`/trip/${result.value}`, { replace: true })
+    else setCreateError(result.error)
   }
 
   return (
@@ -124,10 +130,12 @@ export default function CreateTrip() {
 
       <BottomBar>
         <div className="flex w-full flex-col gap-2">
-          <Button variant="primary" fullWidth disabled={problem !== null} onClick={create}>
-            {problem ?? 'Create trip'}
+          <Button variant="primary" fullWidth disabled={problem !== null || creating} onClick={create}>
+            {problem ?? (creating ? 'Creating…' : 'Create trip')}
           </Button>
-          <span className="text-center text-caption text-ink-subtle">Next, you'll get an invite link to share with your friends.</span>
+          <span className={createError ? 'text-center text-caption text-negative' : 'text-center text-caption text-ink-subtle'} role={createError ? 'alert' : undefined}>
+            {createError ?? "Next, you'll get an invite link to share with your friends."}
+          </span>
         </div>
       </BottomBar>
     </Screen>

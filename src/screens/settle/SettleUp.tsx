@@ -6,7 +6,7 @@ import { Button } from '../../components/Button'
 import { Card, ListRow, SectionHeader } from '../../components/Card'
 import { BottomBar, ButtonBadge, Screen, ScreenHeader } from '../../components/Screen'
 import { PaymentTag } from '../../components/Tag'
-import { buildSettleRows, nextPaymentRecord, payerActor, type SettleRow } from '../../data/settleRows'
+import { buildSettleRows, payerActor, type SettleRow } from '../../data/settleRows'
 import { useStore } from '../../data/storeContext'
 import { useTripView, type TripView } from '../../data/tripView'
 import { momentLabel, shortDate, toDay } from '../../lib/dates'
@@ -25,7 +25,7 @@ export default function SettleUp() {
   const navigate = useNavigate()
   const location = useLocation()
   const [params, setParams] = useSearchParams()
-  const { upsertPayment } = useStore()
+  const { setPaymentStatus } = useStore()
   if (!view) return <NotFound />
 
   const { trip, me, totals, nameOf } = view
@@ -36,10 +36,14 @@ export default function SettleUp() {
 
   // The pay sheet lives in the URL (?pay=taha->tayyab) so the back button closes it.
   const payRow = rows.find((r) => r.key === params.get('pay')) ?? null
-  const openPay = (row: SettleRow) => setParams({ pay: row.key })
+  const openPay = (row: SettleRow) => {
+    // Opening Pay now records a pending payment, which is what lets the payer see the receiver's accounts.
+    if (row.status === 'pending' && !row.record) setPaymentStatus(trip.id, row, 'pending')
+    setParams({ pay: row.key })
+  }
   const closePay = () => (location.key === 'default' ? setParams({}, { replace: true }) : navigate(-1))
 
-  const save = (row: SettleRow, status: 'sent' | 'received') => upsertPayment(nextPaymentRecord(row, trip.id, status))
+  const save = (row: SettleRow, status: 'sent' | 'received') => setPaymentStatus(trip.id, row, status)
 
   function markSent(row: SettleRow) {
     save(row, 'sent')

@@ -4,7 +4,7 @@
 import sample from '../../design/sample-trip.json'
 import type { Category } from '../lib/categories'
 import { resolveSplit, splitEqual, type Split } from '../lib/money'
-import type { ActivityLogRow, Entry, Member, PaymentAccount, PaymentRecord, Preferences, Profile, Trip } from './types'
+import type { ActivityLogRow, Entry, Member, PaymentAccount, PaymentRecord, Profile, Trip } from './types'
 
 export const currentUser: Profile = { id: 'user-tayyab', displayName: 'Tayyab Niazi' }
 
@@ -240,8 +240,6 @@ export interface AppData {
   payments: PaymentRecord[]
   paymentAccounts: PaymentAccount[]
   activityLog: ActivityLogRow[]
-  /** Per user id. Missing means the defaults. */
-  preferences: Record<string, Preferences>
 }
 
 export function seedData(): AppData {
@@ -253,6 +251,5 @@ export function seedData(): AppData {
     payments: murreePayments,
     paymentAccounts,
     activityLog,
-    preferences: {},
   })
 }

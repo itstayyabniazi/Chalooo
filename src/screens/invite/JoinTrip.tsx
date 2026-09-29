@@ -1,5 +1,5 @@
 import { Check } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
@@ -7,21 +7,37 @@ import { Card, SectionHeader } from '../../components/Card'
 import { TextField } from '../../components/Field'
 import { BottomBar, Screen } from '../../components/Screen'
 import { Sheet } from '../../components/Sheet'
-import { joinState } from '../../data/invites'
-import { useStore } from '../../data/storeContext'
+import { useStore, type JoinPreview } from '../../data/storeContext'
 import { cn } from '../../lib/cn'
+
+type Loaded = { status: 'loading' } | { status: 'invalid' } | { status: 'ready'; preview: JoinPreview }
 
 /** Join a trip (05): pick your name from the unclaimed ones, or join as someone new. */
 export default function JoinTrip() {
   const { code = '' } = useParams()
-  const { data, me, claimName, joinAsNewMember } = useStore()
+  const { me, previewJoin, claimName, joinAsNewMember } = useStore()
   const navigate = useNavigate()
+  const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
   const [picked, setPicked] = useState<string | null>(null)
   const [newOpen, setNewOpen] = useState(false)
+  const [joining, setJoining] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const state = joinState(data, code, me.id)
 
-  if (state.status === 'invalid') {
+  useEffect(() => {
+    let cancelled = false
+    previewJoin(code)
+      .then((preview) => !cancelled && setLoaded(preview ? { status: 'ready', preview } : { status: 'invalid' }))
+      .catch(() => !cancelled && setLoaded({ status: 'invalid' }))
+    return () => {
+      cancelled = true
+    }
+    // Only when the code changes; previewJoin changes identity whenever data reloads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code])
+
+  if (loaded.status === 'loading') return <div className="min-h-dvh bg-canvas" aria-busy="true" />
+
+  if (loaded.status === 'invalid') {
     return (
       <Screen className="justify-center">
         <Card className="flex flex-col items-center gap-3 px-6 py-8 text-center">
@@ -35,13 +51,17 @@ export default function JoinTrip() {
     )
   }
 
-  if (state.status === 'member') {
+  const { preview } = loaded
+  const openTrip = () => navigate(`/trip/${preview.tripId}`, { replace: true })
+
+  if (preview.myMemberId) {
+    const mine = preview.members.find((m) => m.id === preview.myMemberId)
     return (
       <Screen className="justify-center">
         <Card className="flex flex-col items-center gap-3 px-6 py-8 text-center">
-          <h1 className="text-heading">You're already in {state.trip.name}</h1>
-          <p className="text-body text-ink-muted">You joined as {state.member.name}.</p>
-          <Button variant="primary" onClick={() => navigate(`/trip/${state.trip.id}`, { replace: true })}>
+          <h1 className="text-heading">You're already in {preview.name}</h1>
+          {mine && <p className="text-body text-ink-muted">You joined as {mine.name}.</p>}
+          <Button variant="primary" onClick={openTrip}>
             Open the trip
           </Button>
         </Card>
@@ -49,32 +69,32 @@ export default function JoinTrip() {
     )
   }
 
-  const { trip, inviter, members } = state
-  const pickedMember = members.find((m) => m.id === picked)
+  const pickedMember = preview.members.find((m) => m.id === picked)
 
-  function join() {
-    if (!picked) return
-    const problem = claimName(trip.id, picked)
-    if (problem) setError(problem)
-    else navigate(`/trip/${trip.id}`, { replace: true })
+  async function join() {
+    if (!picked || joining) return
+    setJoining(true)
+    const result = await claimName(code, picked)
+    setJoining(false)
+    if (result.ok) navigate(`/trip/${result.value}`, { replace: true })
+    else setError(result.error)
   }
 
   return (
     <Screen withBottomBar className="pt-12">
       <div className="flex flex-col items-start gap-3">
         <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-gradient-to-br from-pool-from to-pool-to text-[20px] font-semibold text-on-pool">
-          {trip.name.trim().charAt(0).toUpperCase()}
+          {preview.name.trim().charAt(0).toUpperCase()}
         </span>
-        <span className="text-label text-ink-muted">{inviter} invited you to</span>
-        <h1 className="text-[32px] leading-9 font-semibold tracking-[-0.03em]">{trip.name}</h1>
+        <span className="text-label text-ink-muted">{preview.inviter} invited you to</span>
+        <h1 className="text-[32px] leading-9 font-semibold tracking-[-0.03em]">{preview.name}</h1>
         <span className="text-label text-ink-muted">Joining as {me.displayName}</span>
       </div>
 
       <section>
         <SectionHeader title="Which one are you?" />
         <Card role="radiogroup" aria-label="Which one are you?">
-          {members.map((m) => {
-            const taken = m.userId !== null
+          {preview.members.map((m) => {
             const selected = picked === m.id
             return (
               <button
@@ -82,21 +102,21 @@ export default function JoinTrip() {
                 type="button"
                 role="radio"
                 aria-checked={selected}
-                disabled={taken}
+                disabled={m.claimed}
                 onClick={() => {
                   setPicked(m.id)
                   setError(null)
                 }}
                 className={cn(
                   'flex min-h-16 w-full items-center gap-3 border-t border-line px-4 py-3 text-left first:border-t-0',
-                  taken ? 'cursor-not-allowed opacity-55' : 'cursor-pointer',
+                  m.claimed ? 'cursor-not-allowed opacity-55' : 'cursor-pointer',
                   selected && 'bg-accent-soft',
                 )}
               >
                 <Avatar name={m.name} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-body font-medium">{m.name}</span>
-                  {taken && <span className="text-label text-ink-muted">Already joined</span>}
+                  {m.claimed && <span className="text-label text-ink-muted">Already joined</span>}
                 </span>
                 <span
                   aria-hidden="true"
@@ -128,8 +148,8 @@ export default function JoinTrip() {
       )}
 
       <BottomBar>
-        <Button variant="primary" fullWidth disabled={!pickedMember} onClick={join}>
-          {pickedMember ? `Join as ${pickedMember.name}` : 'Pick your name'}
+        <Button variant="primary" fullWidth disabled={!pickedMember || joining} onClick={join}>
+          {joining ? 'Joining…' : pickedMember ? `Join as ${pickedMember.name}` : 'Pick your name'}
         </Button>
       </BottomBar>
 
@@ -137,10 +157,10 @@ export default function JoinTrip() {
         {newOpen && (
           <NewMemberForm
             defaultName={me.displayName.split(' ')[0]}
-            onJoin={(name) => {
-              const problem = joinAsNewMember(trip.id, name)
-              if (problem) return problem
-              navigate(`/trip/${trip.id}`, { replace: true })
+            onJoin={async (name) => {
+              const result = await joinAsNewMember(code, name)
+              if (!result.ok) return result.error
+              navigate(`/trip/${result.value}`, { replace: true })
               return null
             }}
           />
@@ -150,9 +170,10 @@ export default function JoinTrip() {
   )
 }
 
-function NewMemberForm({ defaultName, onJoin }: { defaultName: string; onJoin: (name: string) => string | null }) {
+function NewMemberForm({ defaultName, onJoin }: { defaultName: string; onJoin: (name: string) => Promise<string | null> }) {
   const [name, setName] = useState(defaultName)
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const cleaned = name.trim()
   return (
     <>
@@ -163,8 +184,18 @@ function NewMemberForm({ defaultName, onJoin }: { defaultName: string; onJoin: (
           {error}
         </p>
       )}
-      <Button variant="primary" fullWidth disabled={!cleaned} onClick={() => setError(onJoin(cleaned))}>
-        {cleaned ? `Join as ${cleaned}` : 'Enter your name'}
+      <Button
+        variant="primary"
+        fullWidth
+        disabled={!cleaned || busy}
+        onClick={async () => {
+          setBusy(true)
+          const problem = await onJoin(cleaned)
+          setBusy(false)
+          setError(problem)
+        }}
+      >
+        {busy ? 'Joining…' : cleaned ? `Join as ${cleaned}` : 'Enter your name'}
       </Button>
     </>
   )

@@ -1,26 +1,58 @@
 import { createContext, useContext } from 'react'
+import type { PaymentStatus } from '../lib/money'
 import type { AppData } from './seed'
-import type { Entry, Member, PaymentAccount, PaymentRecord, Preferences, Profile, Trip } from './types'
+import type { SettleRow } from './settleRows'
+import type { Entry, PaymentAccount, Preferences, Profile } from './types'
+
+export interface NewTrip {
+  name: string
+  poolEnabled: boolean
+  /** Friends' names, in order. */
+  friends: string[]
+}
+
+/** What the join page shows for an invite code. */
+export interface JoinPreview {
+  tripId: string
+  name: string
+  inviter: string
+  /** Set when you're already in the trip. */
+  myMemberId: string | null
+  members: { id: string; name: string; claimed: boolean }[]
+}
+
+export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
 
 export interface Store {
   data: AppData
   me: Profile
+  /** 'local' runs on sample data in this browser; 'remote' is Supabase. */
+  mode: 'local' | 'remote'
+  /** A problem saving something, shown at the bottom of the screen. */
+  notice: string | null
+  dismissNotice: () => void
+
+  // Entries and payments update the screen straight away; a failed save shows a notice.
   addEntry: (entry: Entry) => void
   updateEntry: (entry: Entry) => void
   deleteEntry: (entryId: string) => void
-  createTrip: (trip: Trip, members: Member[]) => void
-  upsertPayment: (payment: PaymentRecord) => void
+  setPaymentStatus: (tripId: string, row: SettleRow, status: PaymentStatus) => void
+
+  createTrip: (trip: NewTrip) => Promise<Result<string>>
+  updateDisplayName: (name: string) => Promise<Result>
+  addPaymentAccount: (account: Omit<PaymentAccount, 'id' | 'userId'>) => Promise<Result>
+  deletePaymentAccount: (accountId: string) => Promise<Result>
+
+  previewJoin: (code: string) => Promise<JoinPreview | null>
+  claimName: (code: string, memberId: string) => Promise<Result<string>>
+  joinAsNewMember: (code: string, name: string) => Promise<Result<string>>
+  resetMemberClaim: (memberId: string) => Promise<Result>
+  resetTripInvite: (tripId: string) => Promise<Result>
+  setTripInviteRole: (tripId: string, role: 'editor' | 'viewer') => Promise<Result>
+
+  // Kept on this phone only.
   preferences: Preferences
   setPreferences: (prefs: Partial<Preferences>) => void
-  updateDisplayName: (name: string) => void
-  addPaymentAccount: (account: PaymentAccount) => void
-  deletePaymentAccount: (accountId: string) => void
-  /** Invite actions return an error message, or null when they worked. */
-  claimName: (tripId: string, memberId: string) => string | null
-  joinAsNewMember: (tripId: string, name: string) => string | null
-  resetMemberClaim: (memberId: string) => string | null
-  resetTripInvite: (tripId: string) => string | null
-  setTripInviteRole: (tripId: string, role: 'editor' | 'viewer') => string | null
 }
 
 export const StoreContext = createContext<Store | null>(null)
@@ -30,3 +62,9 @@ export function useStore(): Store {
   if (!store) throw new Error('useStore must be used inside <StoreProvider>')
   return store
 }
+
+export const ok = <T,>(value: T): Result<T> => ({ ok: true, value })
+export const fail = (e: unknown): { ok: false; error: string } => ({
+  ok: false,
+  error: e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : 'Something went wrong',
+})

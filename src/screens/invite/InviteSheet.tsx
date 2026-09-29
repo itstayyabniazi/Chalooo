@@ -77,7 +77,10 @@ export function InviteSheet({ view, open, onClose }: InviteSheetProps) {
             <SegmentedControl
               label="New people join as"
               value={trip.inviteRole}
-              onChange={(role) => setTripInviteRole(trip.id, role)}
+              onChange={async (role) => {
+                const result = await setTripInviteRole(trip.id, role)
+                if (!result.ok) setMessage(result.error)
+              }}
               options={[
                 { value: 'editor', label: 'Editor, can add entries' },
                 { value: 'viewer', label: 'Viewer' },
@@ -140,9 +143,10 @@ export function InviteSheet({ view, open, onClose }: InviteSheetProps) {
         message="The old link stops working straight away. Anyone who hasn't joined yet will need the new one."
         confirmLabel="Reset link"
         onClose={() => setConfirm(null)}
-        onConfirm={() => {
-          setMessage(resetTripInvite(trip.id) ?? 'New link ready. Share it with anyone who still needs to join.')
+        onConfirm={async () => {
           setConfirm(null)
+          const result = await resetTripInvite(trip.id)
+          setMessage(result.ok ? 'New link ready. Share it with anyone who still needs to join.' : result.error)
         }}
       />
       <ConfirmSheet
@@ -151,9 +155,12 @@ export function InviteSheet({ view, open, onClose }: InviteSheetProps) {
         message="Use this if the wrong person picked this name. It becomes free to claim again, and nothing recorded for it is lost."
         confirmLabel="Reset name"
         onClose={() => setConfirm(null)}
-        onConfirm={() => {
-          if (confirm?.kind === 'claim') setMessage(resetMemberClaim(confirm.member.id))
+        onConfirm={async () => {
+          const member = confirm?.kind === 'claim' ? confirm.member : null
           setConfirm(null)
+          if (!member) return
+          const result = await resetMemberClaim(member.id)
+          setMessage(result.ok ? `${member.name} is free to claim again.` : result.error)
         }}
       />
     </>

@@ -60,13 +60,14 @@ export function payerActor(row: Pick<SettleRow, 'from'>, view: TripView): string
 }
 
 /**
- * The stored payment after tapping I've sent it or Mark as received. The
- * receiver can mark received straight from pending (cash handed over in person).
+ * The stored payment after opening Pay now (pending), tapping I've sent it, or
+ * Mark as received. The receiver can mark received straight from pending
+ * (cash handed over in person).
  */
 export function nextPaymentRecord(
   row: SettleRow,
   tripId: string,
-  status: 'sent' | 'received',
+  status: PaymentStatus,
   now: Date = new Date(),
 ): PaymentRecord {
   const at = now.toISOString()

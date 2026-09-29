@@ -221,9 +221,9 @@ function EditNameForm({ onSaved }: { onSaved: () => void }) {
         variant="primary"
         fullWidth
         disabled={!cleaned}
-        onClick={() => {
-          updateDisplayName(cleaned)
-          onSaved()
+        onClick={async () => {
+          const result = await updateDisplayName(cleaned)
+          if (result.ok) onSaved()
         }}
       >
         {cleaned ? 'Save name' : 'Enter your name'}

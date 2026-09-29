@@ -21,6 +21,8 @@ export function AddAccountSheet({ open, onClose }: { open: boolean; onClose: () 
 
 function AddAccountForm({ onSaved }: { onSaved: () => void }) {
   const { me, data, addPaymentAccount } = useStore()
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const hasAccounts = data.paymentAccounts.some((a) => a.userId === me.id)
   const [kind, setKind] = useState<Kind>('easypaisa')
   const [accountTitle, setAccountTitle] = useState(me.displayName)
@@ -32,21 +34,22 @@ function AddAccountForm({ onSaved }: { onSaved: () => void }) {
 
   const check = checkAccount({ kind, accountTitle, number, bankName })
 
-  function save() {
+  async function save() {
     if (!check.ok) {
       setShowErrors(true)
       return
     }
-    addPaymentAccount({
-      id: crypto.randomUUID(),
-      userId: me.id,
+    setSaving(true)
+    const result = await addPaymentAccount({
       kind,
       accountTitle: check.accountTitle,
       numberOrIban: check.numberOrIban,
       bankName: check.bankName,
       isPrimary: isPrimary || !hasAccounts,
     })
-    onSaved()
+    setSaving(false)
+    if (result.ok) onSaved()
+    else setSaveError(result.error)
   }
 
   return (
@@ -107,13 +110,13 @@ function AddAccountForm({ onSaved }: { onSaved: () => void }) {
         </div>
         <Switch checked={isPrimary || !hasAccounts} onChange={setIsPrimary} label="Make primary" disabled={!hasAccounts} />
       </div>
-      {showErrors && !check.ok && (
+      {((showErrors && !check.ok) || saveError) && (
         <p role="alert" className="text-center text-label text-negative">
-          {check.reason}
+          {showErrors && !check.ok ? check.reason : saveError}
         </p>
       )}
-      <Button variant="primary" fullWidth onClick={save}>
-        Save account
+      <Button variant="primary" fullWidth disabled={saving} onClick={save}>
+        {saving ? 'Saving…' : 'Save account'}
       </Button>
     </>
   )

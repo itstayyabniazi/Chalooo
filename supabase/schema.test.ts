@@ -1,26 +1,8 @@
 // Runs the real migration in PGlite (Postgres in-process) with a small stand-in
 // for Supabase's auth schema, then checks the security rules as different people.
 
-import { PGlite } from '@electric-sql/pglite'
-import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
-
-const migration = readFileSync(new URL('./migrations/0001_initial_schema.sql', import.meta.url), 'utf8')
-
-// What Supabase provides before our migration runs.
-const supabaseStandIn = `
-  create role anon nologin;
-  create role authenticated nologin;
-  create schema auth;
-  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}');
-  create function auth.uid() returns uuid language sql stable as $$
-    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-  $$;
-  grant usage on schema public, auth to anon, authenticated;
-  grant execute on function auth.uid() to anon, authenticated;
-`
-// Supabase grants table access to these roles by default; RLS does the real limiting.
-const supabaseGrants = `grant select, insert, update, delete on all tables in schema public to anon, authenticated;`
+import { createTestDb, type TestDb } from './testDb'
 
 const users = {
   tayyab: '11111111-1111-4111-8111-111111111111',
@@ -30,18 +12,11 @@ const users = {
 }
 type Who = keyof typeof users
 
-let db: PGlite
+let t: TestDb
 
 /** Runs a query as a signed-in user (or anonymous when who is null). */
-async function as<T = Record<string, unknown>>(who: Who | null, sql: string, params: unknown[] = []): Promise<T[]> {
-  await db.exec(`reset role; set request.jwt.claim.sub = '${who ? users[who] : ''}'; set role ${who ? 'authenticated' : 'anon'};`)
-  try {
-    const result = await db.query<T>(sql, params)
-    return result.rows
-  } finally {
-    await db.exec('reset role;')
-  }
-}
+const as = <T = Record<string, unknown>>(who: Who | null, sql: string, params: unknown[] = []) =>
+  t.as<T>(who ? users[who] : null, sql, params)
 
 const one = async <T = Record<string, unknown>>(who: Who | null, sql: string, params: unknown[] = []) => (await as<T>(who, sql, params))[0]
 
@@ -63,16 +38,9 @@ const entry = (over: Record<string, unknown> = {}) => ({
 })
 
 beforeAll(async () => {
-  db = new PGlite()
-  await db.exec(supabaseStandIn)
-  await db.exec(migration)
-  await db.exec(supabaseGrants)
+  t = await createTestDb()
   for (const [name, id] of Object.entries(users)) {
-    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [
-      id,
-      `${name}@example.com`,
-      JSON.stringify(name === 'tayyab' ? { full_name: 'Tayyab Niazi' } : {}),
-    ])
+    await t.addUser(id, `${name}@example.com`, name === 'tayyab' ? 'Tayyab Niazi' : undefined)
   }
 }, 30_000)
 
@@ -258,7 +226,7 @@ describe('schema', () => {
   it('lets only the owner delete a trip, and everything goes with it', async () => {
     await expect(as('taha', 'delete from trips where id = $1 returning id', [tripId])).resolves.toEqual([])
     await as('tayyab', 'delete from trips where id = $1', [tripId])
-    const left = await db.query<{ n: number }>('select count(*)::int as n from members where trip_id = $1', [tripId])
+    const left = await t.db.query<{ n: number }>('select count(*)::int as n from members where trip_id = $1', [tripId])
     expect(left.rows[0].n).toBe(0)
   })
 })

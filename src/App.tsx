@@ -3,6 +3,7 @@ import { MotionConfig } from 'framer-motion'
 import { Route, Routes } from 'react-router'
 import { AuthGate } from './auth/AuthGate'
 import { AuthProvider } from './auth/AuthProvider'
+import { Notice } from './components/Notice'
 import { StoreProvider } from './data/store'
 import Home from './screens/Home'
 import NotFound from './screens/NotFound'
@@ -39,6 +40,7 @@ export default function App() {
                 <Route path="/trip/:tripId/entry/:entryId" element={<EntryDetails />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              <Notice />
             </StoreProvider>
           </AuthGate>
         </AuthProvider>

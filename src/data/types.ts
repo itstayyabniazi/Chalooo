@@ -21,6 +21,11 @@ export interface Trip {
   /** Member id of the creator; holds the pool cash until the first handover. */
   createdBy: string
   createdAt: string
+  /**
+   * The database's row id for the hidden pool member. The app calls the pool
+   * 'pool'; this lets writes translate back. Null in sample data.
+   */
+  poolMemberId?: string | null
 }
 
 export interface Member {
