@@ -124,6 +124,11 @@ export function LocalStoreProvider({ children }: { children: ReactNode }) {
       resetTripInvite: async (tripId: string) => attempt((d) => ({ data: invites.resetInviteLink(d, tripId, viewerId), value: undefined })),
       setTripInviteRole: async (tripId: string, role: 'editor' | 'viewer') =>
         attempt((d) => ({ data: invites.setInviteRole(d, tripId, role, viewerId), value: undefined })),
+      addTripMember: async (tripId: string, name: string) =>
+        attempt((d) => ({ data: invites.addMember(d, tripId, name, viewerId), value: undefined })),
+      setMemberRole: async (memberId: string, role: 'editor' | 'viewer') =>
+        attempt((d) => ({ data: invites.setMemberRole(d, memberId, role, viewerId), value: undefined })),
+      deleteTrip: async (tripId: string) => attempt((d) => ({ data: invites.deleteTrip(d, tripId, viewerId), value: undefined })),
     }
   }, [data, me, viewerId, preferences, setPreferences, attempt])
 

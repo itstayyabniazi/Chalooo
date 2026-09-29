@@ -49,6 +49,9 @@ export interface Store {
   resetMemberClaim: (memberId: string) => Promise<Result>
   resetTripInvite: (tripId: string) => Promise<Result>
   setTripInviteRole: (tripId: string, role: 'editor' | 'viewer') => Promise<Result>
+  addTripMember: (tripId: string, name: string) => Promise<Result>
+  setMemberRole: (memberId: string, role: 'editor' | 'viewer') => Promise<Result>
+  deleteTrip: (tripId: string) => Promise<Result>
 
   // Kept on this phone only.
   preferences: Preferences

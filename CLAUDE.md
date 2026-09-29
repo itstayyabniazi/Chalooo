@@ -222,7 +222,7 @@ Work through these in order. Stop after each step, run the app, and let Tayyab c
 4. **Screens with local sample data** (no backend yet): home, dashboard, add entry (all three tabs), settle up (all views), pool, activity, entry details, create trip, profile, payment details.
 5. **Supabase:** create the project (walk Tayyab through it), tables, RLS policies, Google sign-in.
 6. **Connect screens to Supabase:** real trips, members, entries, payments, payment accounts, Realtime updates.
-7. **Invites:** invite link, join flow, name claiming, roles, reset link. (The invite sheet and join page were built early, on local data, at Tayyab's request; this step moves the join rules into a server-side function.)
+7. **Invites:** invite link, join flow, name claiming, roles, reset link. (Done 2026-09-30: joining runs through server functions; migration `0003_owner_tools.sql` replaces the owner's direct table writes with `add_member`, `set_member_role` and `set_invite_role`. The owner manages people and deletes the trip from the Invite sheet. The page someone signs in from is remembered, so invite links survive the Google round trip.)
 8. **Offline:** PWA install, Dexie queue, Waiting to sync states, sync on reconnect.
 9. **Deploy:** Vercel, environment variables, Supabase keep-alive workflow.
 10. **Test with the real group** on a café outing before the next trip.

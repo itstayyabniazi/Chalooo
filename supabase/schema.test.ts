@@ -153,12 +153,34 @@ describe('schema', () => {
     const shares = JSON.stringify([{ member_id: ids.Tayyab, share: 100 }])
     await expect(as('stranger', 'select public.save_entry($1, $2)', [entry({ amount: 100 }), shares])).rejects.toThrow(/can't add entries/)
 
-    await as('tayyab', `update trips set invite_role = 'viewer' where id = $1`, [tripId])
+    await as('tayyab', `select public.set_invite_role($1, 'viewer')`, [tripId])
     await as('hamza', 'select public.join_as_new($1, $2)', [code, 'Bilal'])
     const bilal = await one<{ role: string }>('hamza', 'select role from members where user_id = auth.uid()')
     expect(bilal.role).toBe('viewer')
     await expect(as('hamza', 'select public.save_entry($1, $2)', [entry({ amount: 100 }), shares])).rejects.toThrow(/can't add entries/)
-    await expect(as('taha', `update trips set invite_role = 'editor' where id = $1 returning id`, [tripId])).resolves.toEqual([])
+    await expect(as('taha', `select public.set_invite_role($1, 'editor')`, [tripId])).rejects.toThrow(/Only the trip owner/)
+  })
+
+  it('lets only the owner add friends and change roles, and nobody edit members or trips directly', async () => {
+    await expect(as('taha', `select public.add_member($1, 'Zain')`, [tripId])).rejects.toThrow(/Only the trip owner/)
+    const zain = await one<{ id: string }>('tayyab', `select public.add_member($1, '  Zain ') as id`, [tripId])
+    const row = await one<{ name: string; role: string; user_id: string | null }>('tayyab', 'select name, role, user_id from members where id = $1', [zain.id])
+    expect(row).toEqual({ name: 'Zain', role: 'editor', user_id: null })
+    await expect(as('tayyab', `select public.add_member($1, 'zain')`, [tripId])).rejects.toThrow(/already in this trip/)
+
+    await as('tayyab', `select public.set_member_role($1, 'viewer')`, [ids.Taha])
+    await expect(as('taha', 'select public.save_entry($1, $2)', [entry({ amount: 100 }), JSON.stringify([{ member_id: ids.Taha, share: 100 }])])).rejects.toThrow(/can't add entries/)
+    await as('tayyab', `select public.set_member_role($1, 'editor')`, [ids.Taha])
+    await expect(as('taha', `select public.set_member_role($1, 'editor')`, [ids.Ahmed])).rejects.toThrow(/Only the trip owner/)
+    await expect(as('tayyab', `select public.set_member_role($1, 'owner')`, [ids.Taha])).rejects.toThrow(/editor or a viewer/)
+    await expect(as('tayyab', `select public.set_member_role($1, 'viewer')`, [ids.Tayyab])).rejects.toThrow(/owner's role/)
+    await expect(as('tayyab', `select public.set_member_role($1, 'viewer')`, [ids.Pool])).rejects.toThrow(/pool has no role/)
+
+    // Direct writes are gone, even for the owner.
+    await expect(as('tayyab', `insert into members (trip_id, name) values ($1, 'Sneaky')`, [tripId])).rejects.toThrow(/row-level security/)
+    expect(await as('tayyab', `update members set user_id = $2 where id = $1 returning id`, [ids.Ahmed, users.stranger])).toEqual([])
+    expect(await as('tayyab', `update trips set invite_code = 'short' where id = $1 returning id`, [tripId])).toEqual([])
+    await expect(as(null, `select public.add_member($1, 'Anon')`, [tripId])).rejects.toThrow(/permission denied/)
   })
 
   it('soft-deletes entries and records it', async () => {

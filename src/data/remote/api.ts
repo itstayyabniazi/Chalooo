@@ -120,5 +120,19 @@ export async function resetInvite(sb: SupabaseClient, tripId: string) {
 }
 
 export async function setInviteRole(sb: SupabaseClient, tripId: string, role: 'editor' | 'viewer') {
-  check(await sb.from('trips').update({ invite_role: role }).eq('id', tripId))
+  check(await sb.rpc('set_invite_role', { p_trip: tripId, p_role: role }))
+}
+
+export async function addMember(sb: SupabaseClient, tripId: string, name: string) {
+  check(await sb.rpc('add_member', { p_trip: tripId, p_name: name }))
+}
+
+export async function setMemberRole(sb: SupabaseClient, memberId: string, role: 'editor' | 'viewer') {
+  check(await sb.rpc('set_member_role', { p_member: memberId, p_role: role }))
+}
+
+/** Owner only (Row Level Security checks it). Everything in the trip goes with it. */
+export async function deleteTrip(sb: SupabaseClient, tripId: string) {
+  const deleted = check(await sb.from('trips').delete().eq('id', tripId).select('id'))
+  if (!deleted?.length) throw new Error('Only the trip owner can delete this trip')
 }

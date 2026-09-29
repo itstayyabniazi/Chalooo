@@ -1,10 +1,12 @@
-import { Export, Link as LinkIcon } from '@phosphor-icons/react'
+import { CaretRight, Export, Link as LinkIcon, Plus } from '@phosphor-icons/react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { ListRow } from '../../components/Card'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
 import { CopyButton } from '../../components/CopyButton'
+import { TextField } from '../../components/Field'
 import { ButtonBadge } from '../../components/Screen'
 import { SegmentedControl } from '../../components/SegmentedControl'
 import { Sheet } from '../../components/Sheet'
@@ -22,15 +24,23 @@ interface InviteSheetProps {
 
 const roleLabel = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' } as const
 
-/** Invite friends (12): the trip's link, who joins as what, who has joined, reset link. */
+type Confirm = { kind: 'link' } | { kind: 'claim'; member: Member } | { kind: 'delete' }
+
+/** Invite friends (12): the trip's link, who joins as what, who has joined, reset link.
+ *  The owner also manages people here: add a friend, change a role, reset a name, delete the trip. */
 export function InviteSheet({ view, open, onClose }: InviteSheetProps) {
-  const { resetTripInvite, setTripInviteRole, resetMemberClaim } = useStore()
+  const { resetTripInvite, setTripInviteRole, resetMemberClaim, addTripMember, setMemberRole, deleteTrip } = useStore()
+  const navigate = useNavigate()
   const { trip, members, me } = view
   const isOwner = me?.role === 'owner'
   const url = inviteUrl(trip.inviteCode)
   const joined = members.filter((m) => m.userId).length
-  const [confirm, setConfirm] = useState<{ kind: 'link' } | { kind: 'claim'; member: Member } | null>(null)
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [managing, setManaging] = useState<Member | null>(null)
+  const [adding, setAdding] = useState(false)
+  // Owners can change roles and reset names of people who have joined (not their own).
+  const manageable = (m: Member) => isOwner && m.userId !== null && m.role !== 'owner'
 
   async function share() {
     const text = `Join "${trip.name}" on Chalooo so we can track who paid what.`
@@ -100,20 +110,14 @@ export function InviteSheet({ view, open, onClose }: InviteSheetProps) {
             {members.map((m) => (
               <ListRow
                 key={m.id}
+                onClick={manageable(m) ? () => setManaging(m) : undefined}
+                aria-label={manageable(m) ? `${m.name}, ${roleLabel[m.role]}. Change role or reset name` : undefined}
                 leading={<Avatar name={m.name} isYou={m.id === me?.id} />}
                 trailing={
-                  <>
+                  <span className="flex items-center gap-1.5">
                     <span className="text-caption text-ink-subtle">{m.userId ? roleLabel[m.role] : 'Waiting'}</span>
-                    {isOwner && m.userId && m.role !== 'owner' && (
-                      <button
-                        type="button"
-                        onClick={() => setConfirm({ kind: 'claim', member: m })}
-                        className="hit-area cursor-pointer text-caption font-medium text-negative"
-                      >
-                        Reset name
-                      </button>
-                    )}
-                  </>
+                    {manageable(m) && <CaretRight size={14} className="text-ink-subtle" aria-hidden />}
+                  </span>
                 }
               >
                 <span className="text-body font-medium">
@@ -124,16 +128,79 @@ export function InviteSheet({ view, open, onClose }: InviteSheetProps) {
               </ListRow>
             ))}
           </div>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="hit-area mt-2 inline-flex cursor-pointer items-center gap-1.5 px-1 text-[15px] font-semibold text-accent"
+            >
+              <Plus size={16} aria-hidden />
+              Add a friend
+            </button>
+          )}
         </div>
 
         {isOwner && (
-          <button
-            type="button"
-            onClick={() => setConfirm({ kind: 'link' })}
-            className="pressable h-11 cursor-pointer self-center rounded-full px-5 text-[15px] font-semibold text-negative"
-          >
-            Reset link
-          </button>
+          <div className="flex justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirm({ kind: 'link' })}
+              className="pressable h-11 cursor-pointer rounded-full px-5 text-[15px] font-semibold text-negative"
+            >
+              Reset link
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirm({ kind: 'delete' })}
+              className="pressable h-11 cursor-pointer rounded-full px-5 text-[15px] font-semibold text-negative"
+            >
+              Delete trip
+            </button>
+          </div>
+        )}
+      </Sheet>
+
+      <Sheet open={managing !== null} onClose={() => setManaging(null)} title={managing?.name ?? ''}>
+        {managing && (
+          <>
+            <div className="flex flex-col gap-2">
+              <span className="text-label text-ink-muted">Can {managing.name} add and edit entries?</span>
+              <SegmentedControl
+                label={`${managing.name}'s role`}
+                value={managing.role === 'viewer' ? 'viewer' : 'editor'}
+                onChange={async (role) => {
+                  setManaging({ ...managing, role })
+                  const result = await setMemberRole(managing.id, role)
+                  if (!result.ok) {
+                    setManaging(null)
+                    setMessage(result.error)
+                  }
+                }}
+                options={[
+                  { value: 'editor', label: 'Editor, can add entries' },
+                  { value: 'viewer', label: 'Viewer' },
+                ]}
+              />
+            </div>
+            <p className="text-label text-ink-muted">If the wrong person picked this name, reset it so the right one can claim it.</p>
+            <Button variant="destructive" fullWidth onClick={() => setConfirm({ kind: 'claim', member: managing })}>
+              Reset name
+            </Button>
+          </>
+        )}
+      </Sheet>
+
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Add a friend">
+        {adding && (
+          <AddFriendForm
+            onAdd={async (name) => {
+              const result = await addTripMember(trip.id, name)
+              if (!result.ok) return result.error
+              setAdding(false)
+              setMessage(`${name} is on the list. Send them the link so they can claim it.`)
+              return null
+            }}
+          />
         )}
       </Sheet>
 
@@ -158,11 +225,56 @@ export function InviteSheet({ view, open, onClose }: InviteSheetProps) {
         onConfirm={async () => {
           const member = confirm?.kind === 'claim' ? confirm.member : null
           setConfirm(null)
+          setManaging(null)
           if (!member) return
           const result = await resetMemberClaim(member.id)
           setMessage(result.ok ? `${member.name} is free to claim again.` : result.error)
         }}
       />
+      <ConfirmSheet
+        open={confirm?.kind === 'delete'}
+        title={`Delete ${trip.name}?`}
+        message="This removes the trip and everything recorded in it for everyone. It can't be undone."
+        confirmLabel="Delete trip"
+        onClose={() => setConfirm(null)}
+        onConfirm={async () => {
+          setConfirm(null)
+          const result = await deleteTrip(trip.id)
+          if (result.ok) navigate('/', { replace: true })
+          else setMessage(result.error)
+        }}
+      />
+    </>
+  )
+}
+
+function AddFriendForm({ onAdd }: { onAdd: (name: string) => Promise<string | null> }) {
+  const [name, setName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const cleaned = name.trim().replace(/\s+/g, ' ')
+  return (
+    <>
+      <TextField label="Their name" value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={40} />
+      <p className="text-label text-ink-muted">They show up in the trip straight away. You can add entries for them before they join.</p>
+      {error && (
+        <p role="alert" className="text-label text-negative">
+          {error}
+        </p>
+      )}
+      <Button
+        variant="primary"
+        fullWidth
+        disabled={!cleaned || busy}
+        onClick={async () => {
+          setBusy(true)
+          const problem = await onAdd(cleaned)
+          setBusy(false)
+          setError(problem)
+        }}
+      >
+        {busy ? 'Adding…' : cleaned ? `Add ${cleaned}` : 'Enter a name'}
+      </Button>
     </>
   )
 }

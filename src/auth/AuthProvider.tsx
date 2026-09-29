@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import { AuthContext } from './authContext'
+import { rememberPage } from './returnTo'
 
 /** Keeps track of the Google sign-in and refreshes it in the background. */
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -26,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signInWithGoogle() {
         if (!supabase) return 'Sign-in is not set up yet'
         // Come back to the same page afterwards (for example an invite link).
+        rememberPage(window.location.pathname + window.location.search)
         const { error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
           options: { redirectTo: window.location.href },

@@ -148,6 +148,9 @@ export function RemoteStoreProvider({ sb, session, children }: { sb: SupabaseCli
       resetMemberClaim: (memberId: string) => run(() => api.resetClaim(sb, memberId)),
       resetTripInvite: (tripId: string) => run(() => api.resetInvite(sb, tripId)),
       setTripInviteRole: (tripId: string, role: 'editor' | 'viewer') => run(() => api.setInviteRole(sb, tripId, role)),
+      addTripMember: (tripId: string, name: string) => run(() => api.addMember(sb, tripId, name)),
+      setMemberRole: (memberId: string, role: 'editor' | 'viewer') => run(() => api.setMemberRole(sb, memberId, role)),
+      deleteTrip: (tripId: string) => run(() => api.deleteTrip(sb, tripId)),
     }
   }, [data, me, notice, preferences, setPreferences, optimistic, run, sb, userId])
 

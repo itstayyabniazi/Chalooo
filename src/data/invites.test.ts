@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimMember, joinAsNew, joinState, resetClaim, resetInviteLink, setInviteRole } from './invites'
+import { addMember, claimMember, deleteTrip, joinAsNew, joinState, resetClaim, resetInviteLink, setInviteRole, setMemberRole } from './invites'
 import { seedData } from './seed'
 
 const now = new Date('2026-09-29T10:00:00Z')
@@ -54,5 +54,24 @@ describe('invites', () => {
     expect(code).not.toBe('k7Fq9xLm2Rt8')
     expect(joinState(newLink, 'k7Fq9xLm2Rt8', 'user-hamza')).toEqual({ status: 'invalid' })
     expect(() => resetInviteLink(data, 'swat', 'user-waiz')).toThrow('Only the trip owner')
+  })
+
+  it('lets only the owner add friends, change roles and delete the trip', () => {
+    const data = seedData()
+    expect(() => addMember(data, 'swat', 'Zain', 'user-taha')).toThrow('Only the trip owner')
+    const added = addMember(data, 'swat', '  Zain ', 'user-tayyab')
+    expect(added.members.find((m) => m.name === 'Zain')).toMatchObject({ tripId: 'swat', userId: null, role: 'editor' })
+    expect(() => addMember(added, 'swat', 'zain', 'user-tayyab')).toThrow('already in this trip')
+
+    expect(setMemberRole(data, 'taha', 'viewer', 'user-tayyab').members.find((m) => m.id === 'taha')?.role).toBe('viewer')
+    expect(() => setMemberRole(data, 'taha', 'viewer', 'user-taha')).toThrow('Only the trip owner')
+    expect(() => setMemberRole(data, 'tayyab', 'viewer', 'user-tayyab')).toThrow("owner's role")
+
+    expect(() => deleteTrip(data, 'swat', 'user-taha')).toThrow('Only the trip owner')
+    const gone = deleteTrip(data, 'swat', 'user-tayyab')
+    expect(gone.trips.some((t) => t.id === 'swat')).toBe(false)
+    expect(gone.members.some((m) => m.tripId === 'swat')).toBe(false)
+    expect(gone.entries.some((e) => e.tripId === 'swat')).toBe(false)
+    expect(gone.trips).toHaveLength(data.trips.length - 1)
   })
 })

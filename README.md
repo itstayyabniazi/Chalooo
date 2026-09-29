@@ -16,7 +16,7 @@ even with patchy signal in the mountains.
 ![Vite](https://img.shields.io/badge/Vite-8-5250d8?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-5250d8?logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-5250d8?logo=supabase&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-179%20passing-08766f)
+![Tests](https://img.shields.io/badge/tests-183%20passing-08766f)
 ![PWA](https://img.shields.io/badge/PWA-installable-5250d8)
 
 <br />

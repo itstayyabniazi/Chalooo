@@ -1,6 +1,7 @@
 // Invite links: /join/<code>. Joining claims an unclaimed name (keeping all
 // its entries) or adds a new person. Only the owner resets claims or the link.
-// In Step 7 these rules move into a Supabase function; the screens stay the same.
+// With Supabase the same rules run on the server (supabase/migrations); these
+// copies drive the sample-data mode.
 
 import { newInviteCode } from '../lib/inviteCode'
 import type { AppData } from './seed'
@@ -85,6 +86,42 @@ export function resetInviteLink(data: AppData, tripId: string, ownerUserId: stri
 export function setInviteRole(data: AppData, tripId: string, role: Extract<Role, 'editor' | 'viewer'>, ownerUserId: string): AppData {
   assertOwner(data, tripId, ownerUserId)
   return { ...data, trips: data.trips.map((t) => (t.id === tripId ? { ...t, inviteRole: role } : t)) }
+}
+
+/** Owner only: adds a friend who hasn't joined yet. */
+export function addMember(data: AppData, tripId: string, name: string, ownerUserId: string): AppData {
+  assertOwner(data, tripId, ownerUserId)
+  const cleaned = name.trim().replace(/\s+/g, ' ')
+  if (!cleaned) throw new Error('Enter a name')
+  if (cleaned.length > 40) throw new Error('Keep the name under 40 characters')
+  if (data.members.some((m) => m.tripId === tripId && m.name.toLowerCase() === cleaned.toLowerCase())) {
+    throw new Error(`${cleaned} is already in this trip`)
+  }
+  const member: Member = { id: crypto.randomUUID(), tripId, name: cleaned, userId: null, role: 'editor', joinedAt: null }
+  return { ...data, members: [...data.members, member] }
+}
+
+/** Owner only: makes someone an editor or a viewer. */
+export function setMemberRole(data: AppData, memberId: string, role: Extract<Role, 'editor' | 'viewer'>, ownerUserId: string): AppData {
+  const member = data.members.find((m) => m.id === memberId)
+  if (!member) throw new Error('That name no longer exists')
+  assertOwner(data, member.tripId, ownerUserId)
+  if (member.role === 'owner') throw new Error("The owner's role can't be changed")
+  return { ...data, members: data.members.map((m) => (m.id === memberId ? { ...m, role } : m)) }
+}
+
+/** Owner only: removes the trip and everything recorded in it. */
+export function deleteTrip(data: AppData, tripId: string, ownerUserId: string): AppData {
+  assertOwner(data, tripId, ownerUserId)
+  const entryIds = new Set(data.entries.filter((e) => e.tripId === tripId).map((e) => e.id))
+  return {
+    ...data,
+    trips: data.trips.filter((t) => t.id !== tripId),
+    members: data.members.filter((m) => m.tripId !== tripId),
+    entries: data.entries.filter((e) => !entryIds.has(e.id)),
+    payments: data.payments.filter((p) => p.tripId !== tripId),
+    activityLog: data.activityLog.filter((a) => a.tripId !== tripId),
+  }
 }
 
 /** The shareable link, e.g. https://chalooo.app/join/k7Fq9xLm2Rt8 */
