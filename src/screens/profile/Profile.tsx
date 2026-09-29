@@ -11,6 +11,7 @@ import { SegmentedControl } from '../../components/SegmentedControl'
 import { Sheet } from '../../components/Sheet'
 import { Switch } from '../../components/Switch'
 import { Tile } from '../../components/Tile'
+import { useAuth } from '../../auth/authContext'
 import { useStore } from '../../data/storeContext'
 import { useAllTripViews, type TripView } from '../../data/tripView'
 import type { Preferences } from '../../data/types'
@@ -22,6 +23,8 @@ const splitLabels: Record<Preferences['defaultSplit'], string> = { equal: 'Equal
 /** Profile (13): name, balances across trips, payment details, preferences. */
 export default function Profile() {
   const { me, preferences, setPreferences } = useStore()
+  const auth = useAuth()
+  const email = auth.session?.user.email
   const navigate = useNavigate()
   const location = useLocation()
   const [params, setParams] = useSearchParams()
@@ -53,7 +56,9 @@ export default function Profile() {
       <div className="flex flex-col items-center gap-2 text-center">
         <Avatar name={me.displayName.split(' ')[0]} isYou size="lg" />
         <h2 className="mt-2 text-[22px] leading-7 font-semibold tracking-[-0.02em]">{me.displayName}</h2>
-        <span className="text-label text-ink-muted">Using sample data on this phone. Google sign-in comes next.</span>
+        <span className="text-label text-ink-muted">
+          {email ? `Signed in with Google as ${email}` : 'Using sample data on this phone. Google sign-in comes next.'}
+        </span>
         <Button size="sm" className="mt-1" onClick={() => openSheet('name')}>
           Edit name
         </Button>
@@ -143,10 +148,17 @@ export default function Profile() {
       <ConfirmSheet
         open={sheet === 'signout'}
         title="Sign out?"
-        message="Sign-in isn't set up yet, so this just takes you back to your trips. After Google sign-in is added, it signs you out on this phone."
+        message={
+          auth.enabled
+            ? "You'll need to sign in with Google again to see your trips on this phone."
+            : "Sign-in isn't set up yet, so this just takes you back to your trips."
+        }
         confirmLabel="Sign out"
         onClose={closeSheet}
-        onConfirm={() => navigate('/', { replace: true })}
+        onConfirm={async () => {
+          navigate('/', { replace: true })
+          await auth.signOut()
+        }}
       />
     </Screen>
   )
