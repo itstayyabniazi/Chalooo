@@ -270,7 +270,7 @@ src/
 - [x] **6. Real data:** screens connected to Supabase, with live updates
 - [x] **7. Invites on the server:** join, claim a name, roles, owner tools, all checked by the database
 - [x] **8. Offline:** installable PWA, entries queued on the phone, sync on reconnect
-- [ ] **9. Deploy:** Vercel, plus a keep-alive for the free Supabase plan
+- [x] **9. Deploy:** live at [chalooo-app.vercel.app](https://chalooo-app.vercel.app), plus a keep-alive for the free Supabase plan
 - [ ] **10. Real-world test** with the group on a café outing
 
 **Later:** dark mode, receipt photos, push notifications, multi-currency, CSV export.
