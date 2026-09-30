@@ -17,7 +17,14 @@ even with patchy signal in the mountains.
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-5250d8?logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-5250d8?logo=supabase&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-190%20passing-08766f)
-![PWA](https://img.shields.io/badge/PWA-installable-5250d8)
+![PWA](https://img.shields.io/badge/PWA-works%20offline-5250d8)
+![Vercel](https://img.shields.io/badge/live-Vercel-5250d8?logo=vercel&logoColor=white)
+
+<br />
+
+### [Open Chalooo → chalooo-app.vercel.app](https://chalooo-app.vercel.app)
+
+<sub>Sign-in is invite-only while the group tests it. To look around without an account, run it locally on sample data (see <a href="#getting-started">Getting started</a>).</sub>
 
 <br />
 
@@ -34,10 +41,12 @@ even with patchy signal in the mountains.
 - [How the shared pool works](#how-the-shared-pool-works)
 - [Use cases](#use-cases)
 - [Features](#features)
+- [Install it on your phone](#install-it-on-your-phone)
 - [Screenshots](#screenshots)
 - [Under the hood](#under-the-hood)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
+- [Deploying](#deploying)
 - [Project structure](#project-structure)
 - [Roadmap](#roadmap)
 
@@ -131,18 +140,35 @@ stateDiagram-v2
 - **One link per trip.** Share it through WhatsApp or any app. It's long, random and impossible to guess.
 - **Claim your name.** Friends tap their own name and instantly see everything already recorded for them. A claimed name is locked.
 - **Roles.** Owner (manages people and the link), Editor (adds entries) and Viewer (read only).
-- **Owner controls.** Reset a wrongly claimed name, or reset the link so the old one stops working immediately.
+- **Owner controls.** Add a friend to an existing trip, make someone an editor or a viewer, reset a wrongly claimed name, reset the link so the old one stops working immediately, or delete the trip.
+- **Links survive sign-in.** Open an invite while signed out, sign in with Google, and you land straight back on the join page.
 
 ### Trust and history
 - **Every change is recorded.** "Taha changed the amount, Rs 3,200 to Rs 3,270".
 - **Soft delete.** A deleted entry leaves everyone's balances, but the history keeps a record of it.
 - **Live updates.** When Taha adds an expense, it appears on everyone's phone within about a second.
 
+### Works offline
+- **No signal, no problem.** Add, edit and delete entries, or mark payments, with no connection. Each waits on the phone with a *Waiting to sync* tag.
+- **Honest numbers.** Balances already include unsynced entries, and say so: "Includes 2 unsynced entries". The dashboard shows when it last synced.
+- **Syncs by itself.** When signal returns, changes upload in the order they were made. If the server refuses one (say, you were made a viewer meanwhile), it tells you instead of retrying forever.
+- **Opens in the mountains.** The app and your latest trips are kept on the phone, so it opens with no signal at all.
+
 ### Designed for phones
 - **Quiet, precise interface** in the style of Linear, where the numbers are the loudest thing on screen.
 - **Money is never colour alone.** It always has a sign and a word: `+ Rs 7,542.50 gets back`, `− Rs 797.50 owes`.
 - **Accessible.** 44 px touch targets, visible focus rings, full keyboard support, and respect for *reduce motion*.
 - **Google sign-in**, with an "Open in Chrome" prompt when a link is opened inside Instagram or a similar in-app browser.
+- **Installable.** Add it to the home screen and it opens full screen, like a regular app, with its own icon.
+
+## Install it on your phone
+
+Chalooo is a web app you can install. No Play Store needed.
+
+- **Android (Chrome):** open [chalooo-app.vercel.app](https://chalooo-app.vercel.app), tap **⋮** → **Add to Home screen** (or **Install app**).
+- **iPhone (Safari):** open the link, tap **Share** → **Add to Home Screen**.
+
+It updates itself whenever a new version is published.
 
 ## Screenshots
 
@@ -169,6 +195,11 @@ All screenshots use the built-in sample data (the Swat Trip).
     <td align="center"><img src="docs/screenshots/11-profile.png" width="240" alt="Profile" /><br /><sub><b>Profile</b><br />Balances across trips, preferences</sub></td>
     <td align="center"><img src="docs/screenshots/12-new-trip.png" width="240" alt="New trip" /><br /><sub><b>New trip</b><br />Who's coming, pool on or off</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/13-manage-member.png" width="240" alt="Manage a friend" /><br /><sub><b>Owner tools</b><br />Change a role or reset a name</sub></td>
+    <td align="center"><img src="docs/screenshots/14-offline.png" width="240" alt="Offline" /><br /><sub><b>Offline</b><br />Entries saved on the phone</sub></td>
+    <td align="center"><img src="docs/screenshots/15-waiting-to-sync.png" width="240" alt="Waiting to sync" /><br /><sub><b>Waiting to sync</b><br />Uploads by itself when signal returns</sub></td>
+  </tr>
 </table>
 
 ## Under the hood
@@ -181,13 +212,14 @@ All screenshots use the built-in sample data (the Swat Trip).
 
 ### Privacy by design
 - **Row Level Security on every table.** You can only read a trip if you have a member row in it, and viewers can read but never write.
-- **Server-side rules.** Creating trips, joining with a code, saving entries (split shares must add up), and moving payments between statuses all go through Postgres functions that check who is asking.
+- **Server-side rules.** Creating trips, joining with a code, managing people, saving entries (split shares must add up), and moving payments between statuses all go through Postgres functions that check who is asking. Nobody, not even the owner, can edit members or trips directly.
 - **Payment accounts stay private.** Someone else can see your accounts only while they have an open payment to you.
 - **Tested for real.** 22 database tests run the actual SQL migrations in an in-process Postgres (PGlite), acting as the owner, an editor, a viewer, a stranger and an anonymous visitor.
 
-### Works offline
-- **Add entries with no signal.** Saves, edits, deletes and payment taps wait in a queue on the phone (IndexedDB) with a *Waiting to sync* tag, and upload in order when signal returns.
-- **Opens with no signal.** Installable app; the app and the last synced data are kept on the phone.
+### Offline sync
+- **An outbox on the phone.** Saves, edits, deletes and payment taps go into a queue in IndexedDB (via Dexie) and upload in order. What you see is the last server data with the queue replayed on top, using the same pure functions as everywhere else.
+- **Retry or give up, correctly.** A lost connection waits and retries; a refusal from the server (a rule was broken) is dropped with a message.
+- **Opens with no signal.** A service worker keeps the app itself on the phone, and the last synced data is cached in IndexedDB.
 - **No duplicates on sync.** Entries get their id on the phone (UUID), so an entry made offline syncs exactly once.
 - **Offline times kept.** An entry keeps the time it was added on the phone, even if it reaches the server hours later.
 - **No clashes.** The ledger is append-only, so two people adding entries never clash.
@@ -201,9 +233,11 @@ All screenshots use the built-in sample data (the Swat Trip).
 | Animation | Framer Motion, with one easing everywhere: `cubic-bezier(0.32, 0.72, 0, 1)` |
 | Routing | React Router |
 | Backend | Supabase: Postgres, Auth (Google) and Realtime |
+| Offline | vite-plugin-pwa (installable, service worker) and Dexie (IndexedDB outbox and cache) |
 | Tests | Vitest, plus PGlite for real-Postgres database tests |
 | Icons and type | Phosphor Icons (Light) and Geist |
-| Hosting | Vercel (planned) |
+| Hosting | Vercel (Hobby), deployed on every push to `main` |
+| Keep-alive | A GitHub Actions job pings Supabase every 3 days, so the free project never pauses |
 
 ## Getting started
 
@@ -230,6 +264,7 @@ Developer shortcuts in sample mode:
 1. Create a Supabase project, then run the files in [`supabase/migrations/`](supabase/migrations) in order in the **SQL Editor**.
 2. Copy `.env.example` to `.env.local` and fill in your project URL and **publishable** key. `.env.local` is ignored by Git.
 3. Turn on **Google** under *Authentication → Sign In / Providers*, and add `http://localhost:5173/**` to the redirect URLs.
+4. The migrations are tested first: `npm test` runs them in an in-process Postgres.
 
 ### Scripts
 
@@ -239,14 +274,29 @@ Developer shortcuts in sample mode:
 | `npm test` | Run all tests (money math, screens' logic, database) |
 | `npm run build` | Type-check and build for production |
 | `npm run lint` | Lint with oxlint |
+| `npm run build && npm run preview` | Try the production build, including offline mode and install |
 | `node scripts/screenshots.mjs` | Refresh the README screenshots (needs the app running in sample mode on port 5174) |
+| `node scripts/app-icons.mjs` | Rebuild the installed-app icons from the logo |
+
+## Deploying
+
+Chalooo runs on free plans: Vercel Hobby and Supabase Free.
+
+1. **Vercel:** import the GitHub repo as a new project (it detects Vite from [`vercel.json`](vercel.json)). Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` under *Environment Variables*, then deploy.
+2. **Supabase:** under *Authentication → URL Configuration*, set the Site URL to your Vercel address and add `https://<your-app>.vercel.app/**` to the redirect URLs.
+3. **Google Cloud:** add the same address to the OAuth client's *Authorized JavaScript origins*.
+4. **Keep-alive:** add the repository secrets `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The workflow in [`.github/workflows/`](.github/workflows) then runs every 3 days, and can be started by hand from the *Actions* tab.
+
+> On Vercel's Hobby plan with a private repo, commits must be authored by the account owner's GitHub identity, or the deployment is blocked.
 
 ## Project structure
 
 ```
 design/                 Approved design: tokens, 21 reference screens, sample trip, logo
 docs/                   README banner and screenshots
-scripts/                Token builder, screenshot and banner scripts
+scripts/                Token builder, screenshots, banner and app icons
+public/icons/           Installed-app icons
+.github/workflows/      Supabase keep-alive
 supabase/
   migrations/           Database schema, security rules and server functions
   *.test.ts             Real-Postgres tests (PGlite)
@@ -255,6 +305,7 @@ src/
   lib/                  Dates, categories, entry wording, history, invite codes
   data/                 App data store (sample data or Supabase), trip views, invites
   data/remote/          Supabase reads and writes, row mapping
+  data/offline/         Outbox, phone storage (Dexie), online status
   components/           Button, Chip, Avatar, PoolCard, Sheet, rows, amounts…
   screens/              Home, dashboard, entry sheet, settle up, pool, activity, …
   auth/                 Google sign-in, in-app browser detection

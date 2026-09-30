@@ -13,6 +13,24 @@ const base = process.argv[2] ?? 'http://localhost:5174'
 const out = new URL('../docs/screenshots/', import.meta.url)
 mkdirSync(out, { recursive: true })
 
+// Clicks the first button whose text starts with the given words.
+const clickButton = (page, text) =>
+  page.evaluate((t) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(t))?.click(), text)
+
+// Pretends the phone lost signal, then adds an expense so it waits to sync.
+async function goOfflineAndAdd(page) {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
+    window.dispatchEvent(new Event('offline'))
+  })
+  await clickButton(page, 'Add expense')
+  await new Promise((r) => setTimeout(r, 700))
+  await page.type('input[aria-label="Amount in rupees"]', '480')
+  await page.type('#field-what-for', 'Chai at Madyan')
+  await clickButton(page, 'Save expense')
+  await new Promise((r) => setTimeout(r, 700))
+}
+
 const shots = [
   { name: '01-home', path: '/' },
   { name: '02-dashboard', path: '/trip/swat' },
@@ -33,6 +51,27 @@ const shots = [
   { name: '10-join', path: '/join/Qm3zP8vT1xYw?as=hamza' },
   { name: '11-profile', path: '/profile?as=tayyab' },
   { name: '12-new-trip', path: '/new' },
+  // Last: these change the sample data.
+  {
+    name: '13-manage-member',
+    path: '/trip/swat?invite=1&as=tayyab',
+    async prepare(page) {
+      await page.evaluate(() => document.querySelector('[aria-label^="Taha,"]')?.click())
+      await new Promise((r) => setTimeout(r, 700))
+    },
+  },
+  { name: '14-offline', path: '/trip/swat', prepare: goOfflineAndAdd },
+  {
+    name: '15-waiting-to-sync',
+    path: '/trip/swat?reset=1&as=tayyab',
+    async prepare(page) {
+      await goOfflineAndAdd(page)
+      await page.evaluate(() => {
+        const tag = [...document.querySelectorAll('span')].find((el) => el.textContent.trim() === 'Waiting to sync')
+        tag?.scrollIntoView({ block: 'center' })
+      })
+    },
+  },
 ]
 
 const browser = await puppeteer.launch({
