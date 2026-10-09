@@ -1,7 +1,7 @@
 // Rows on the Settle up screen: payments already received stay listed as done,
-// and whatever is still owed is re-planned with the trip's settle mode.
+// and whatever is still owed is re-planned (everyone pays back whoever paid).
 
-import { POOL_ID, settle, settleDirect, type Paisa, type PaymentStatus } from '../lib/money'
+import { POOL_ID, settleDirect, type Paisa, type PaymentStatus } from '../lib/money'
 import { toLedgerEntry, type TripView } from './tripView'
 import type { PaymentRecord } from './types'
 
@@ -37,7 +37,10 @@ export function buildSettleRows(view: TripView): SettleRow[] {
   })
 
   // Keep the order of the original plan (before anyone paid), so rows don't jump around.
-  const planOrder = originalPlan(view).map((p) => pairKey(p.from, p.to))
+  // Payments between friends first, then pool cash.
+  const plan = settleDirect(view.entries.map(toLedgerEntry))
+  const isPoolRow = (p: { from: string; to: string }) => p.from === POOL_ID || p.to === POOL_ID
+  const planOrder = [...plan.filter((p) => !isPoolRow(p)), ...plan.filter(isPoolRow)].map((p) => pairKey(p.from, p.to))
   const rank = (row: SettleRow) => {
     const i = planOrder.indexOf(pairKey(row.from, row.to))
     return i === -1 ? planOrder.length : i
@@ -45,24 +48,16 @@ export function buildSettleRows(view: TripView): SettleRow[] {
   return [...done, ...remaining].sort((a, b) => rank(a) - rank(b))
 }
 
-/** The plan as it was before anyone paid. */
-function originalPlan(view: TripView) {
-  if (view.trip.settleMode !== 'fewest') return settleDirect(view.entries.map(toLedgerEntry))
-  const planBalances = Object.fromEntries(
-    Object.entries(view.totals.members).map(([id, m]) => [id, id === POOL_ID ? poolPlanBalance(view) : m.paid - m.share]),
-  )
-  return settle(planBalances)
-}
+const poolHolder = (view: TripView) => view.totals.pool?.holder ?? view.trip.createdBy
 
-/** The pool's balance from entries alone: spent minus collected. */
-function poolPlanBalance(view: TripView): Paisa {
-  const pool = view.totals.pool
-  return pool ? pool.spent - pool.collected : 0
-}
-
-/** Who acts for the payer: the pool's leftover cash is handed over by whoever holds it. */
+/** Who acts for the payer: pool cash is handed over by whoever holds it. */
 export function payerActor(row: Pick<SettleRow, 'from'>, view: TripView): string {
-  return row.from === POOL_ID ? (view.totals.pool?.holder ?? view.trip.createdBy) : row.from
+  return row.from === POOL_ID ? poolHolder(view) : row.from
+}
+
+/** Who acts for the receiver: money paid into the pool goes to whoever holds the cash. */
+export function receiverActor(row: Pick<SettleRow, 'to'>, view: TripView): string {
+  return row.to === POOL_ID ? poolHolder(view) : row.to
 }
 
 /**

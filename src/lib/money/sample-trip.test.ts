@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { sampleExpected, sampleTripInput as input } from '../../data/sampleTrip'
 import { balancesSum, computeTrip, POOL_ID } from './ledger'
-import { settle } from './settle'
+import { settleDirect } from './settle'
 
 const expected = sampleExpected
 
@@ -37,15 +37,27 @@ describe('Swat Trip sample', () => {
     expect(balancesSum(totals)).toBe(expected.balances_sum)
   })
 
-  it('produces the expected settlement payments, in order', () => {
-    const balances = Object.fromEntries(Object.entries(totals.members).map(([id, m]) => [id, m.balance]))
-    const payments = settle(balances)
-    expect(payments).toEqual(expected.settlement_payments.map(({ from, to, amount }) => ({ from, to, amount })))
+  // The design file lists the old fewest-payments plan (4 payments). The app now
+  // has everyone pay back whoever paid, which gives everyone the same totals.
+  it('has everyone pay back whoever paid, and the pool return what each person did not use', () => {
+    const plan = settleDirect(input.entries).map((p) => `${p.from} → ${p.to} ${p.amount}`)
+    expect(plan.sort()).toEqual(
+      [
+        'pool → tayyab 45000', // everyone used Rs 9,550 of their Rs 10,000 deposit
+        'pool → taha 45000',
+        'pool → ahmed 45000',
+        'pool → waiz 445000', // Waiz put in Rs 14,000
+        'taha → tayyab 676750',
+        'ahmed → tayyab 381750',
+        'waiz → tayyab 351750',
+        'taha → waiz 30000',
+        'ahmed → waiz 30000',
+      ].sort(),
+    )
   })
 
   it('leaves everyone at 0 and the pool empty once every payment is received', () => {
-    const balances = Object.fromEntries(Object.entries(totals.members).map(([id, m]) => [id, m.balance]))
-    const payments = settle(balances).map((p) => ({ ...p, status: 'received' as const }))
+    const payments = settleDirect(input.entries).map((p) => ({ ...p, status: 'received' as const }))
     const after = computeTrip({ ...input, payments })
     for (const m of Object.values(after.members)) expect(m.balance).toBe(0)
     expect(after.pool?.left).toBe(0)

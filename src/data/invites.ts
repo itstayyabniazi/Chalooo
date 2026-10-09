@@ -4,7 +4,6 @@
 // copies drive the sample-data mode.
 
 import { newInviteCode } from '../lib/inviteCode'
-import type { SettleMode } from '../lib/money'
 import type { AppData } from './seed'
 import type { Member, Role, Trip } from './types'
 
@@ -109,15 +108,6 @@ export function setMemberRole(data: AppData, memberId: string, role: Extract<Rol
   assertOwner(data, member.tripId, ownerUserId)
   if (member.role === 'owner') throw new Error("The owner's role can't be changed")
   return { ...data, members: data.members.map((m) => (m.id === memberId ? { ...m, role } : m)) }
-}
-
-/** Owner only: how Settle up plans payments. Locked once anyone has paid. */
-export function setSettleMode(data: AppData, tripId: string, mode: SettleMode, ownerUserId: string): AppData {
-  assertOwner(data, tripId, ownerUserId)
-  if (data.payments.some((p) => p.tripId === tripId && p.status !== 'pending')) {
-    throw new Error("Someone has already paid, so the plan can't change now")
-  }
-  return { ...data, trips: data.trips.map((t) => (t.id === tripId ? { ...t, settleMode: mode } : t)) }
 }
 
 /** Owner only: removes the trip and everything recorded in it. */

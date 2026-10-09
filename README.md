@@ -6,7 +6,7 @@
 
 **Group trip expenses, with a shared pool that settles itself.**
 
-Track who paid what, spend from a common kitty, and settle up in the fewest payments,
+Track who paid what, spend from a common kitty, and pay back exactly the friends who covered you,
 even with patchy signal in the mountains.
 
 <br />
@@ -88,14 +88,28 @@ Here is the **Swat Trip**, the sample used in every design screen:
 
 The pool collected Rs 44,000 and spent Rs 38,200, so **Rs 5,800 is left**, and Ahmed is holding it. Every trip's balances always add up to exactly zero.
 
-With the **fewest payments** setting (which the sample trip uses), Chalooo settles everything in:
+To settle, **everyone pays back whoever paid for them**, and the pool counts as one more party:
 
-1. Taha → Tayyab **Rs 6,617.50**
-2. Pool cash → Tayyab **Rs 5,800** *(Ahmed hands over the leftover pool cash)*
-3. Ahmed → Tayyab **Rs 2,135**
-4. Ahmed → Waiz **Rs 1,532.50**
+| Payment | Amount | Why |
+|---|---:|---|
+| Taha → Tayyab | Rs 6,767.50 | Taha's share of what Tayyab paid personally (Rs 21,170) |
+| Ahmed → Tayyab | Rs 3,817.50 | Ahmed's share of the same |
+| Waiz → Tayyab | Rs 3,517.50 | Waiz's share of the same, minus the Rs 300 Tayyab owes him for snacks |
+| Taha → Waiz | Rs 300 | Waiz paid Rs 1,200 for snacks, four ways |
+| Ahmed → Waiz | Rs 300 | the same |
+| Pool cash → Waiz | Rs 4,450 | Waiz put Rs 14,000 in and used Rs 9,550 of it |
+| Pool cash → Tayyab, Taha, Ahmed | Rs 450 each | each put Rs 10,000 in and used Rs 9,550 |
 
-Four payments, and the trip is done. By default, trips use **pay back whoever paid** instead: each person pays the friends who actually covered them, and leftover pool cash goes back to whoever put in more than they used.
+Ahmed is holding the pool cash, so he hands those last ones over. If two friends paid for each other, only the difference changes hands, and money never goes round in a circle.
+
+#### A real example: hi tea for eight
+
+On a real outing, Ammar paid the cab there (Rs 1,156, three ways), Shahid paid the hi-tea bill (Rs 25,910, eight ways), and Tayyab paid the cab back (Rs 1,100, three ways). Chalooo's plan:
+
+- Everyone except Shahid pays **Shahid Rs 3,238.75** for the hi tea.
+- Ummer pays **Ammar Rs 385.33** and **Tayyab Rs 366.67** for the two cabs.
+- Tayyab pays **Ammar Rs 18.68**: Ammar covered Rs 385.34 of his cab, he covered Rs 366.66 of Ammar's, so only the difference moves.
+
 
 ## Use cases
 
@@ -111,7 +125,7 @@ Four payments, and the trip is done. By default, trips use **pay back whoever pa
 - **Deposits, spends and handovers.** Record money going in, money spent from the kitty, and cash passed from one person to another.
 - **Always know the cash.** The pool card shows what's left, collected versus spent, and *who is holding the cash* right now.
 - **Short-pool warning.** If spending ever exceeds deposits, it says "Pool is short by Rs X" instead of showing a negative balance.
-- **Automatic return.** Leftover pool cash becomes a normal settle-up payment: "Pool cash → Tayyab, Ahmed hands over the leftover pool cash".
+- **Automatic return.** Whatever each person didn't use comes back as a normal settle-up payment: "Pool cash → Waiz, Ahmed hands over the pool cash".
 
 ### Expenses and splits
 - **Three split modes.** Equally, by exact amounts, or by shares (someone counts as 2).
@@ -121,8 +135,9 @@ Four payments, and the trip is done. By default, trips use **pay back whoever pa
 - **Smart categories.** Food, Stay, Transport, Petrol, Shopping and Snacks are guessed from the title ("Jeep to Mahodand" becomes Transport) and can be changed.
 
 ### Settling up
-- **Pay back whoever paid for you.** By default, each person pays the friends who actually covered them. If two people paid for each other, only the difference changes hands.
-- **Or the fewest payments.** The trip owner can switch to a minimum-payments plan instead. Both leave everyone with exactly the same totals.
+- **Pay back whoever paid for you.** Each person pays the friends who actually covered them. If two people paid for each other, only the difference changes hands.
+- **Settle with the pool.** Put in more than you used and the pool cash comes back to you; used more than you put in and you pay it into the pool cash. The person holding the cash hands it over or collects it.
+- **No circles.** If money would only go round in a loop, it's skipped, so a trip already partly settled never shows pointless payments.
 - **Pay now.** Shows the receiver's Easypaisa, mobile wallet and bank details, each with a Copy button, plus the exact amount to copy.
 - **Two-sided confirmation.** The payer taps *I've sent it*, and only the receiver can tap *Mark as received*. Only confirmed payments change balances, so there are no more "I sent it" disputes.
 - **Share summary.** Send the whole plan to the group through the phone's share menu.
@@ -215,7 +230,7 @@ All screenshots use the built-in sample data (the Swat Trip).
 - **Row Level Security on every table.** You can only read a trip if you have a member row in it, and viewers can read but never write.
 - **Server-side rules.** Creating trips, joining with a code, managing people, saving entries (split shares must add up), and moving payments between statuses all go through Postgres functions that check who is asking. Nobody, not even the owner, can edit members or trips directly.
 - **Payment accounts stay private.** Someone else can see your accounts only while they have an open payment to you.
-- **Tested for real.** 23 database tests run the actual SQL migrations in an in-process Postgres (PGlite), acting as the owner, an editor, a viewer, a stranger and an anonymous visitor.
+- **Tested for real.** 24 database tests run the actual SQL migrations in an in-process Postgres (PGlite), acting as the owner, an editor, a viewer, a stranger and an anonymous visitor.
 
 ### Offline sync
 - **An outbox on the phone.** Saves, edits, deletes and payment taps go into a queue in IndexedDB (via Dexie) and upload in order. What you see is the last server data with the queue replayed on top, using the same pure functions as everywhere else.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeTrip, POOL_ID, type LedgerEntry } from './ledger'
-import { settle, settleDirect, type SettlementPayment } from './settle'
+import { settleDirect, type SettlementPayment } from './settle'
 import { splitEqual } from './split'
 
 // The Mandarin hi-tea outing (10 Oct 2026), exactly as entered in the app.
@@ -44,15 +44,10 @@ describe('settleDirect: pay back whoever paid for you', () => {
     )
   })
 
-  it('leaves everyone with the same total as fewest payments', () => {
+  it('leaves everyone with exactly their balance', () => {
     const totals = computeTrip({ memberIds: friends, poolEnabled: false, creatorId: 'tayyab', entries: hiTea })
-    const balances = Object.fromEntries(Object.entries(totals.members).map(([id, m]) => [id, m.balance]))
-    for (const plan of [settleDirect(hiTea), settle(balances)]) {
-      const net = netOf(plan)
-      for (const id of friends) expect((net[id] ?? 0) + balances[id]).toBe(0)
-    }
-    expect(settle(balances)).toHaveLength(7)
-    expect(settleDirect(hiTea)).toHaveLength(10)
+    const net = netOf(settleDirect(hiTea))
+    for (const id of friends) expect((net[id] ?? 0) + totals.members[id].balance).toBe(0)
   })
 
   it('counts confirmed payments, and only what is still owed remains', () => {
@@ -72,6 +67,35 @@ describe('settleDirect: pay back whoever paid for you', () => {
       { type: 'expense', amount: 3000, paidBy: 'a', shares: splitEqual(3000, ['a', 'b']) },
     ]
     expect(rs(settleDirect(entries))).toEqual(['b → a 15.00', 'pool → a 40.00', 'pool → b 40.00'].sort())
+  })
+
+  it('has whoever used more pool money than they put in pay it into the pool cash', () => {
+    const entries: LedgerEntry[] = [
+      { type: 'deposit', amount: 5000, member: 'a' },
+      { type: 'deposit', amount: 15000, member: 'b' },
+      { type: 'pool_spend', amount: 20000, shares: splitEqual(20000, ['a', 'b']) },
+    ]
+    expect(rs(settleDirect(entries))).toEqual(['a → pool 50.00', 'pool → b 50.00'])
+  })
+
+  it('cancels money that would only go round in a circle', () => {
+    // a paid for b, b paid for c, c paid for a: Rs 100, 100 and 60.
+    const entries: LedgerEntry[] = [
+      { type: 'expense', amount: 10000, paidBy: 'a', shares: [{ memberId: 'b', share: 10000 }] },
+      { type: 'expense', amount: 10000, paidBy: 'b', shares: [{ memberId: 'c', share: 10000 }] },
+      { type: 'expense', amount: 6000, paidBy: 'c', shares: [{ memberId: 'a', share: 6000 }] },
+    ]
+    expect(rs(settleDirect(entries))).toEqual(['b → a 40.00', 'c → b 40.00'])
+  })
+
+  it('shows nothing left when a trip was settled under the old plan', () => {
+    // Everyone paid Tayyab directly, as the old fewest-payments plan said.
+    const entries: LedgerEntry[] = [
+      { type: 'expense', amount: 240000, paidBy: 'taha', shares: splitEqual(240000, ['tayyab', 'taha']) },
+      { type: 'expense', amount: 240000, paidBy: 'tayyab', shares: splitEqual(240000, ['tayyab', 'ahmed']) },
+    ]
+    // Ahmed owes Tayyab 1,200 and Tayyab owes Taha 1,200; the old plan had Ahmed pay Taha.
+    expect(settleDirect(entries, [{ from: 'ahmed', to: 'taha', amount: 120000 }])).toEqual([])
   })
 
   it('always matches every balance, on 500 random trips with a pool', () => {

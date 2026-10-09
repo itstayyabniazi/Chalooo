@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { balancesSum, computeTrip, POOL_ID, type LedgerEntry, type Payment } from './ledger'
-import { settle } from './settle'
+import { settleDirect } from './settle'
 import { splitByShares, splitEqual, type Share } from './split'
 
 const people = ['tayyab', 'taha', 'ahmed', 'waiz']
 const base = { memberIds: people, poolEnabled: true, creatorId: 'tayyab' }
 
-const balancesOf = (members: Record<string, { balance: number }>) =>
-  Object.fromEntries(Object.entries(members).map(([id, m]) => [id, m.balance]))
 
 describe('entry types', () => {
   it('expense: payer gets the amount back, everyone in the split owes their share', () => {
@@ -132,31 +130,6 @@ describe('bad data is refused rather than silently breaking the math', () => {
   })
 })
 
-describe('settle', () => {
-  it('matches the largest debtor with the largest creditor', () => {
-    expect(settle({ a: 700, b: 300, c: -600, d: -400 })).toEqual([
-      { from: 'c', to: 'a', amount: 600 },
-      { from: 'd', to: 'a', amount: 100 },
-      { from: 'd', to: 'b', amount: 300 },
-    ])
-  })
-
-  it('breaks ties by member id so the order is stable', () => {
-    expect(settle({ z: 100, y: 100, b: -100, a: -100 })).toEqual([
-      { from: 'a', to: 'y', amount: 100 },
-      { from: 'b', to: 'z', amount: 100 },
-    ])
-  })
-
-  it('returns nothing when everyone is settled', () => {
-    expect(settle({ a: 0, b: 0 })).toEqual([])
-  })
-
-  it('refuses balances that do not sum to 0', () => {
-    expect(() => settle({ a: 100, b: -99 })).toThrow()
-  })
-})
-
 // Seeded random generator so a failure can be reproduced exactly.
 function random(seed: number) {
   return () => {
@@ -193,10 +166,9 @@ describe('every trip sums to exactly 0', () => {
       const totals = computeTrip({ ...base, entries })
       expect(balancesSum(totals)).toBe(0)
 
-      // Settling must need at most (people with a balance − 1) payments and clear everything.
-      const payments: Payment[] = settle(balancesOf(totals.members)).map((p) => ({ ...p, status: 'received' }))
-      const nonZero = Object.values(totals.members).filter((m) => m.balance !== 0).length
-      expect(payments.length).toBeLessThanOrEqual(Math.max(0, nonZero - 1))
+      // Once every planned payment is received, everyone is at 0 and nothing is left to pay.
+      const payments: Payment[] = settleDirect(entries).map((p) => ({ ...p, status: 'received' }))
+      expect(settleDirect(entries, payments)).toEqual([])
 
       const after = computeTrip({ ...base, entries, payments })
       expect(balancesSum(after)).toBe(0)

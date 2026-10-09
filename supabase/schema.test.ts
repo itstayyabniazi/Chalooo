@@ -245,14 +245,32 @@ describe('schema', () => {
     await expect(as('stranger', 'select public.claim_member($1, $2)', [code, ids.Ahmed])).rejects.toThrow(/doesn't work/)
   })
 
-  it('lets only the owner choose how to settle, until someone has paid', async () => {
-    const mode = async () => (await one<{ settle_mode: string }>('tayyab', 'select settle_mode from trips where id = $1', [tripId])).settle_mode
-    expect(await mode()).toBe('direct')
-    await expect(as('taha', `select public.set_settle_mode($1, 'fewest')`, [tripId])).rejects.toThrow(/Only the trip owner/)
-    await expect(as('tayyab', `select public.set_settle_mode($1, 'cheapest')`, [tripId])).rejects.toThrow(/Unknown way/)
-    // Payments have been sent and received earlier in this file, so it's locked now.
-    await expect(as('tayyab', `select public.set_settle_mode($1, 'fewest')`, [tripId])).rejects.toThrow(/already paid/)
-    expect(await mode()).toBe('direct')
+  it('lets someone pay into the pool cash, confirmed by whoever holds it', async () => {
+    const intoPool = (who: Who, status: string) =>
+      as(who, 'select public.set_payment_status($1, $2, $3, $4, $5)', [tripId, ids.Taha, ids.Pool, 120000, status])
+    // Clear Taha's open payment to Tayyab from the test above.
+    await as('tayyab', 'select public.set_payment_status($1, $2, $3, $4, $5)', [tripId, ids.Taha, ids.Tayyab, 1000, 'received'])
+    expect(await as('taha', 'select * from payment_accounts where user_id = $1', [users.tayyab])).toEqual([])
+
+    await expect(intoPool('tayyab', 'pending')).rejects.toThrow(/Only the person paying/)
+    await intoPool('taha', 'pending')
+    // Tayyab holds the pool cash, so Taha sees where to send it.
+    expect(await as('taha', 'select account_title from payment_accounts where user_id = $1', [users.tayyab])).toEqual([{ account_title: 'Tayyab Niazi' }])
+    await intoPool('taha', 'sent')
+    await expect(intoPool('taha', 'received')).rejects.toThrow(/Only the person receiving/)
+    await intoPool('tayyab', 'received')
+    const row = await one<{ status: string }>('taha', 'select status from payments where to_member = $1', [ids.Pool])
+    expect(row.status).toBe('received')
+    await expect(
+      as('taha', 'select public.set_payment_status($1, $2, $3, $4, $5)', [tripId, ids.Taha, ids.Taha, 100, 'pending']),
+    ).rejects.toThrow(/aren't in this trip/)
+  })
+
+  it('has no per-trip settle setting any more', async () => {
+    const cols = await t.db.query<{ n: number }>(
+      `select count(*)::int as n from information_schema.columns where table_name = 'trips' and column_name = 'settle_mode'`,
+    )
+    expect(cols.rows[0].n).toBe(0)
   })
 
   it('lets only the owner delete a trip, and everything goes with it', async () => {

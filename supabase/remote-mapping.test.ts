@@ -40,8 +40,6 @@ beforeAll(async () => {
 
   const [{ id }] = await t.as<{ id: string }>(tayyab, `select public.create_trip('Swat Trip', true, 'Tayyab', array['Taha', 'Ahmed', 'Waiz']) as id`)
   tripId = id
-  // The design screens show the fewest-payments plan.
-  await t.as(tayyab, `select public.set_settle_mode($1, 'fewest')`, [tripId])
   const members = await t.as<{ id: string; name: string }>(tayyab, 'select id, name from members where trip_id = $1 and not is_pool', [tripId])
   for (const m of members) dbId[m.name.toLowerCase()] = m.id
 
@@ -90,23 +88,26 @@ describe('Swat Trip through the real database', () => {
     expect(view.me?.name).toBe('Tayyab')
   })
 
-  it('plans the same four payments', async () => {
+  it('plans the same payments as with sample data', async () => {
     const view = buildTripView(rowsToAppData(await loadAs(tayyab)), tripId, tayyab)!
     const nameOf = (id: string) => (id === POOL_ID ? 'pool' : Object.keys(dbId).find((k) => dbId[k] === id))
-    expect(view.settlement.map((p) => ({ from: nameOf(p.from), to: nameOf(p.to), amount: p.amount }))).toEqual(
-      sample.expected.settlement_payments.map(({ from, to, amount }) => ({ from, to, amount })),
+    const local = buildTripView(seedData(), 'swat', 'user-tayyab')!
+    expect(view.settlement.map((p) => `${nameOf(p.from)} → ${nameOf(p.to)} ${p.amount}`).sort()).toEqual(
+      local.settlement.map((p) => `${p.from} → ${p.to} ${p.amount}`).sort(),
     )
+    expect(view.settlement).toHaveLength(9)
   })
 
   it("maps the pool's payment back to 'pool' and counts it once received", async () => {
     // Ahmed holds the pool but hasn't joined, so nobody can hand it over yet; Tayyab (the receiver) can mark it received.
     const [{ id: poolId }] = await t.as<{ id: string }>(tayyab, 'select id from members where trip_id = $1 and is_pool', [tripId])
-    await t.as(tayyab, 'select public.set_payment_status($1, $2, $3, $4, $5)', [tripId, poolId, dbId.tayyab, 580000, 'received'])
+    await t.as(tayyab, 'select public.set_payment_status($1, $2, $3, $4, $5)', [tripId, poolId, dbId.tayyab, 45000, 'received'])
     const view = buildTripView(rowsToAppData(await loadAs(tayyab)), tripId, tayyab)!
-    expect(view.payments).toEqual([expect.objectContaining({ from: POOL_ID, to: dbId.tayyab, amount: 580000, status: 'received' })])
-    expect(view.totals.pool?.left).toBe(0)
+    expect(view.payments).toEqual([expect.objectContaining({ from: POOL_ID, to: dbId.tayyab, amount: 45000, status: 'received' })])
+    expect(view.totals.pool?.left).toBe(580000 - 45000)
     const rows = buildSettleRows(view)
-    expect(rows.map((r) => r.status)).toEqual(['pending', 'received', 'pending', 'pending'])
+    expect(rows.filter((r) => r.status === 'received').map((r) => [r.from, r.to])).toEqual([[POOL_ID, dbId.tayyab]])
+    expect(rows).toHaveLength(9)
   })
 
   it('shows the same trip to Taha after joining, with Taha as "me"', async () => {

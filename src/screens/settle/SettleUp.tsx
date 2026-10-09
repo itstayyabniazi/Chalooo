@@ -5,13 +5,12 @@ import { AvatarStack } from '../../components/AvatarStack'
 import { Button } from '../../components/Button'
 import { Card, ListRow, SectionHeader } from '../../components/Card'
 import { BottomBar, ButtonBadge, Screen, ScreenHeader } from '../../components/Screen'
-import { SegmentedControl } from '../../components/SegmentedControl'
 import { PaymentTag } from '../../components/Tag'
-import { buildSettleRows, payerActor, type SettleRow } from '../../data/settleRows'
+import { buildSettleRows, payerActor, receiverActor, type SettleRow } from '../../data/settleRows'
 import { useStore } from '../../data/storeContext'
 import { useTripView, type TripView } from '../../data/tripView'
 import { momentLabel, shortDate, toDay } from '../../lib/dates'
-import { formatRs, formatSigned, POOL_ID, type SettleMode } from '../../lib/money'
+import { formatRs, formatSigned, POOL_ID } from '../../lib/money'
 import NotFound from '../NotFound'
 import { PaySheet } from './PaySheet'
 import { SummaryTable } from './SummaryTable'
@@ -63,7 +62,10 @@ export default function SettleUp() {
       {rows.length > 0 ? (
         <section>
           <SectionHeader title="Payments" aside={`${done} of ${rows.length} done`} />
-          <SettleModeChoice view={view} />
+          <p className="mx-1 mb-3 text-caption text-ink-subtle">
+            Everyone pays back whoever paid for them. If two people paid for each other, only the difference changes hands.
+            {totals.pool && ' Pool money is settled with the pool cash.'}
+          </p>
           <Card>
             {rows.map((row) => (
               <PaymentRow
@@ -107,45 +109,6 @@ export default function SettleUp() {
 
       <PaySheet view={view} row={payRow} onClose={closePay} onSent={markSent} />
     </Screen>
-  )
-}
-
-const modeWords: Record<SettleMode, string> = {
-  direct: 'Everyone pays back whoever paid for them. If two people paid for each other, only the difference changes hands.',
-  fewest: 'The fewest payments that settle everything. Everyone ends up with the same totals either way.',
-}
-
-/** How payments are planned. The owner can switch until someone has paid. */
-function SettleModeChoice({ view }: { view: TripView }) {
-  const { setSettleMode } = useStore()
-  const [error, setError] = useState<string | null>(null)
-  const mode: SettleMode = view.trip.settleMode ?? 'direct'
-  const isOwner = view.me?.role === 'owner'
-  const started = view.payments.some((p) => p.status !== 'pending')
-  return (
-    <div className="mb-3 flex flex-col gap-2">
-      {isOwner && !started && (
-        <SegmentedControl
-          label="How to settle"
-          value={mode}
-          onChange={async (next) => {
-            setError(null)
-            const result = await setSettleMode(view.trip.id, next)
-            if (!result.ok) setError(result.error)
-          }}
-          options={[
-            { value: 'direct', label: 'Pay back who paid' },
-            { value: 'fewest', label: 'Fewest payments' },
-          ]}
-        />
-      )}
-      <p className="mx-1 text-caption text-ink-subtle">{modeWords[mode]}</p>
-      {error && (
-        <p role="alert" className="mx-1 text-label text-negative">
-          {error}
-        </p>
-      )}
-    </div>
   )
 }
 
@@ -222,8 +185,9 @@ function PaymentRow({ row, view, holderName, onPay, onReceived }: PaymentRowProp
   const { me, nameOf } = view
   const meId = me?.id ?? null
   const isPool = row.from === POOL_ID
+  const intoPool = row.to === POOL_ID
   const iAmPayer = payerActor(row, view) === meId
-  const iAmReceiver = row.to === meId
+  const iAmReceiver = receiverActor(row, view) === meId
   const who = (id: string) => (id === POOL_ID ? 'Pool cash' : id === meId ? 'You' : nameOf(id))
   const actorName = isPool ? holderName : who(row.from)
 
@@ -232,9 +196,10 @@ function PaymentRow({ row, view, holderName, onPay, onReceived }: PaymentRowProp
 
   if (row.status === 'received') {
     const when = row.record?.receivedAt ? shortDate(toDay(new Date(row.record.receivedAt))) : ''
-    if (isPool) caption = `${holderName} handed over the leftover cash`
+    if (isPool) caption = `${holderName} handed over the pool cash`
+    if (intoPool) caption = `${holderName === 'You' ? 'You' : holderName} collected it for the pool`
     if (iAmPayer && !isPool) {
-      caption = `${who(row.to)} confirmed on ${when}`
+      caption = `${intoPool ? holderName : who(row.to)} confirmed on ${when}`
       trailing = (
         <Button size="sm" disabled icon={<Check size={16} />}>
           Paid
@@ -246,7 +211,7 @@ function PaymentRow({ row, view, holderName, onPay, onReceived }: PaymentRowProp
   } else if (row.status === 'sent') {
     const when = row.record?.sentAt ? momentLabel(row.record.sentAt) : ''
     if (iAmPayer) {
-      caption = `You said you sent it ${when}. Waiting for ${who(row.to)} to confirm.`
+      caption = `You said you sent it ${when}. Waiting for ${intoPool ? holderName : who(row.to)} to confirm.`
       trailing = <PaymentTag status="waiting" />
     } else if (iAmReceiver) {
       caption = (
@@ -264,9 +229,18 @@ function PaymentRow({ row, view, holderName, onPay, onReceived }: PaymentRowProp
       trailing = <PaymentTag status="waiting" />
     }
   } else {
-    if (isPool) caption = `${holderName} ${holderName === 'You' ? 'hand' : 'hands'} over the leftover pool cash`
-    if (iAmPayer) {
-      if (!isPool) caption = 'Tap Pay now to see where to send it'
+    if (isPool) caption = `${holderName} ${holderName === 'You' ? 'hand' : 'hands'} over the pool cash`
+    if (intoPool) caption = `Into the pool cash, ${holderName === 'You' ? 'which you are holding' : `which ${holderName} is holding`}`
+    if (iAmPayer && iAmReceiver) {
+      // You hold the pool cash and this money is between you and the pool: no one to pay.
+      caption = isPool ? "You're holding the pool cash, so keep this much of it" : 'Add this to the pool cash you are holding'
+      trailing = (
+        <Button size="sm" onClick={onReceived}>
+          Mark as done
+        </Button>
+      )
+    } else if (iAmPayer) {
+      if (!isPool && !intoPool) caption = 'Tap Pay now to see where to send it'
       trailing = (
         <Button size="sm" variant="primary" onClick={onPay}>
           Pay now
@@ -279,7 +253,7 @@ function PaymentRow({ row, view, holderName, onPay, onReceived }: PaymentRowProp
         </Button>
       )
     } else {
-      if (!isPool) caption = 'Between them'
+      if (!isPool && !intoPool) caption = 'Between them'
       trailing = <span className="text-caption text-ink-subtle">Not yet</span>
     }
   }
@@ -290,7 +264,7 @@ function PaymentRow({ row, view, holderName, onPay, onReceived }: PaymentRowProp
         <AvatarStack
           people={[
             { name: nameOf(row.from), isPool, isYou: row.from === meId },
-            { name: nameOf(row.to), isYou: row.to === meId },
+            { name: nameOf(row.to), isPool: intoPool, isYou: row.to === meId },
           ]}
         />
       }
@@ -315,9 +289,10 @@ function ShareSummaryButton({ view, rows }: { view: TripView; rows: SettleRow[] 
 
   const lines = rows.map((r) => {
     const from = r.from === POOL_ID ? 'Pool cash' : nameOf(r.from)
+    const to = r.to === POOL_ID ? 'Pool cash' : nameOf(r.to)
     const done = r.status === 'received' ? ' (done)' : ''
-    const note = r.from === POOL_ID ? ` (${nameOf(holder)} hands over the leftover pool cash)` : ''
-    return `${from} → ${nameOf(r.to)}: ${formatRs(r.amount)}${note}${done}`
+    const note = r.from === POOL_ID ? ` (${nameOf(holder)} hands it over)` : r.to === POOL_ID ? ` (give it to ${nameOf(holder)})` : ''
+    return `${from} → ${to}: ${formatRs(r.amount)}${note}${done}`
   })
   const text = [`${trip.name}: settle up`, ...lines, '', `Trip total ${formatRs(totals.totalShares)}`].join('\n')
 

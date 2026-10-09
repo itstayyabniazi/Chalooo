@@ -18,7 +18,7 @@ describe('seeded trips', () => {
     expect(view.me?.id).toBe('tayyab')
     expect(view.totals.members.tayyab.balance).toBe(1455250)
     expect(view.totals.pool).toMatchObject({ left: 580000, holder: 'ahmed' })
-    expect(view.settlement).toHaveLength(4)
+    expect(view.settlement).toHaveLength(9)
     expect(view.mainCategory).toBe('stay')
   })
 

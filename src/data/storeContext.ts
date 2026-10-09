@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { PaymentStatus, SettleMode } from '../lib/money'
+import type { PaymentStatus } from '../lib/money'
 import type { AppData } from './seed'
 import type { SettleRow } from './settleRows'
 import type { Entry, PaymentAccount, Preferences, Profile } from './types'
@@ -62,7 +62,6 @@ export interface Store {
   addTripMember: (tripId: string, name: string) => Promise<Result>
   setMemberRole: (memberId: string, role: 'editor' | 'viewer') => Promise<Result>
   deleteTrip: (tripId: string) => Promise<Result>
-  setSettleMode: (tripId: string, mode: SettleMode) => Promise<Result>
 
   // Kept on this phone only.
   preferences: Preferences

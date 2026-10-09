@@ -2,7 +2,7 @@
 // server decides what each person may see and change.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { PaymentStatus, SettleMode } from '../../lib/money'
+import type { PaymentStatus } from '../../lib/money'
 import type { JoinPreview, NewTrip } from '../storeContext'
 import type { Entry, PaymentAccount, Trip } from '../types'
 import { entryToRpc, memberToDb, type RemoteRows } from './mapping'
@@ -121,10 +121,6 @@ export async function resetInvite(sb: SupabaseClient, tripId: string) {
 
 export async function setInviteRole(sb: SupabaseClient, tripId: string, role: 'editor' | 'viewer') {
   check(await sb.rpc('set_invite_role', { p_trip: tripId, p_role: role }))
-}
-
-export async function setSettleMode(sb: SupabaseClient, tripId: string, mode: SettleMode) {
-  check(await sb.rpc('set_settle_mode', { p_trip: tripId, p_mode: mode }))
 }
 
 export async function addMember(sb: SupabaseClient, tripId: string, name: string) {

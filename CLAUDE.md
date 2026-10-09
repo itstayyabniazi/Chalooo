@@ -63,7 +63,7 @@ Every trip with the pool enabled has a hidden internal member, the **pool** (id 
 | `deposit` | A person put money into the pool | Depositor +amount. Pool −amount. |
 | `pool_spend` | Money spent from the pool | Pool +amount. Each person in the split −their share. `spent_by` records who physically paid, for display only. |
 | `handover` | Pool cash physically moved from one person to another | **No effect on balances.** Only changes who is "holding the cash". |
-| `payment` | A settlement payment between two members (or pool → member) | Payer +amount, receiver −amount, but only once the receiver confirms it (see Payment statuses). |
+| `payment` | A settlement payment between two members, or between a member and the pool (in either direction) | Payer +amount, receiver −amount, but only once the receiver confirms it (see Payment statuses). |
 
 ### Derived numbers
 
@@ -80,18 +80,19 @@ Every trip with the pool enabled has a hidden internal member, the **pool** (id 
 - `exact`: explicit amounts per member. Must add up to the total, or the save button explains the difference.
 - `shares`: weights (for example, someone counts as 2). Convert to paisa with the same leftover rule as equal splits.
 
-### Settlement: two modes (changed by Tayyab on 2026-10-10)
+### Settlement: pay back whoever paid (decided by Tayyab on 2026-10-10)
 
-Each trip has a `settle_mode`. **`direct` is the default** (Tayyab's choice after a real outing): everyone pays back whoever paid for them. For each expense, each person in the split owes the payer their share; each pair of people is then netted, so two people who covered each other only swap the difference. Pool money can't be traced to one payer, so the pool part is settled with the minimum-payments algorithm below (leftover pool cash goes back to whoever put in more than they used). The owner can switch a trip to `fewest` (the algorithm below) on Settle up until anyone has sent or received a payment. Both modes leave everyone with the same totals. Code: `settleDirect` and `settle` in `src/lib/money/settle.ts`; migration `0004_settle_mode.sql`. The sample Swat Trip and Murree weekend use `fewest` so they match the design screens.
+Every trip settles one way; there is no setting. This replaced the original minimum-payments plan after a real outing, where the group expected each person to pay back the friends who actually covered them.
 
-### Minimum payments algorithm (the `fewest` mode)
+1. For each **expense**, every person in the split owes the payer their share.
+2. The **pool** counts as one more party: each **deposit** means the pool owes the depositor; each **pool spend** means everyone in the split owes the pool their share. So whoever put in more than they used gets **Pool cash → them**, and whoever used more than they put in pays **them → Pool cash**.
+3. Each pair is **netted**: two people who covered each other only swap the difference (Ammar paid Rs 385.34 of cab fare for Tayyab, Tayyab paid Rs 366.66 for Ammar, so Tayyab pays Ammar Rs 18.68).
+4. Confirmed (`received`) payments count as paid, and only what is still owed is shown.
+5. **Loops are cancelled**: if money would go A → B → C → A, the smallest amount is removed from the loop. This keeps trips settled under the old plan from showing pointless payments, and never changes anyone's total.
 
-1. Compute every balance, including the pool.
-2. Creditors = balance > 0, sorted by amount descending, then by member id. Debtors = balance < 0, sorted the same way by absolute amount.
-3. Repeatedly match the largest debtor with the largest creditor, pay the smaller of the two amounts, and advance whichever reaches zero.
-4. A payment **from the pool** is displayed as "Pool cash → X", with the note "(holder) hands over the leftover pool cash". The person holding the pool hands it over.
+Pool cash is handed over, and money paid into the pool is collected, by the **pool holder**, who also marks money paid into the pool as received. When the holder's own money is with the pool, the row shows **Mark as done** instead of Pay now. Code: `settleDirect` in `src/lib/money/settle.ts`, `payerActor`/`receiverActor` in `src/data/settleRows.ts`. Migration `0005_pay_back_whoever_paid.sql` removed the `settle_mode` column that `0004` added and lets payments go into the pool. The Mandarin hi-tea outing is a test in `src/lib/money/settle.test.ts`.
 
-`design/sample-trip.json` contains the full Swat Trip used in every design screen, with the **expected** balances and settlement payments. The first tests to write are: load that file, run the ledger and settlement code, and assert the results match exactly.
+`design/sample-trip.json` contains the full Swat Trip used in every design screen, with the **expected** balances (still asserted exactly). Its `settlement_payments` list, and the Settle up design screens (04, 18–21), show the old minimum-payments plan; the app now shows the Swat Trip as 9 payments. Match those screens for layout, not for which payments appear.
 
 ### Payment statuses
 

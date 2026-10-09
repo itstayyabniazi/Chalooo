@@ -5,7 +5,7 @@ import { CopyButton } from '../../components/CopyButton'
 import { Sheet } from '../../components/Sheet'
 import { Pill } from '../../components/Tag'
 import { Tile } from '../../components/Tile'
-import type { SettleRow } from '../../data/settleRows'
+import { receiverActor, type SettleRow } from '../../data/settleRows'
 import { useStore } from '../../data/storeContext'
 import type { TripView } from '../../data/tripView'
 import { accountName, formatAccountNumber } from '../../lib/accounts'
@@ -21,7 +21,8 @@ interface PaySheetProps {
 /** Pay now (19): the amount and the receiver's accounts, each with Copy. */
 export function PaySheet({ view, row, onClose, onSent }: PaySheetProps) {
   const { data } = useStore()
-  const receiver = row ? view.members.find((m) => m.id === row.to) : undefined
+  // Money for the pool goes to whoever is holding the pool cash.
+  const receiver = row ? view.members.find((m) => m.id === receiverActor(row, view)) : undefined
   const name = receiver?.name ?? 'them'
   const accounts = data.paymentAccounts
     .filter((a) => receiver?.userId && a.userId === receiver.userId)

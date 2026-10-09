@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import { categories, type Category } from '../lib/categories'
-import { computeTrip, POOL_ID, settle, settleDirect, type LedgerEntry, type SettlementPayment, type TripTotals } from '../lib/money'
+import { computeTrip, POOL_ID, settleDirect, type LedgerEntry, type SettlementPayment, type TripTotals } from '../lib/money'
 import type { AppData } from './seed'
 import { useStore } from './storeContext'
 import type { Entry, Member, PaymentRecord, Trip } from './types'
@@ -35,7 +35,7 @@ export interface TripView {
   /** The signed-in person's member row in this trip, if they have one. */
   me: Member | null
   nameOf: (memberId: string) => string
-  /** Payments still needed (by the trip's settle mode), counting only payments already received. */
+  /** Payments still needed (everyone pays back whoever paid), counting payments already received. */
   settlement: SettlementPayment[]
   /** Category with the most money spent, used as the trip's icon. */
   mainCategory: Category
@@ -62,8 +62,6 @@ export function buildTripView(data: AppData, tripId: string, userId: string): Tr
   const names = new Map(members.map((m) => [m.id, m.name]))
   const nameOf = (id: string) => (id === POOL_ID ? 'Pool' : (names.get(id) ?? 'Someone'))
 
-  const balances = Object.fromEntries(Object.entries(totals.members).map(([id, m]) => [id, m.balance]))
-
   const spentByCategory = new Map<Category, number>()
   for (const e of entries) {
     if (e.type === 'expense' || e.type === 'pool_spend') {
@@ -80,13 +78,10 @@ export function buildTripView(data: AppData, tripId: string, userId: string): Tr
     totals,
     me: members.find((m) => m.userId === userId) ?? null,
     nameOf,
-    settlement:
-      trip.settleMode === 'fewest'
-        ? settle(balances)
-        : settleDirect(
-            ledger,
-            payments.filter((p) => p.status === 'received'),
-          ),
+    settlement: settleDirect(
+      ledger,
+      payments.filter((p) => p.status === 'received'),
+    ),
     mainCategory: mainCategory in categories ? mainCategory : 'other',
     lastEntryDay: entries.at(-1)?.date ?? null,
   }

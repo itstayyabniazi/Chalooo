@@ -38,8 +38,10 @@ export interface MemberTotals {
 export interface PoolTotals {
   collected: Paisa
   spent: Paisa
-  /** Leftover pool cash already handed back through confirmed settlement payments. */
+  /** Pool cash already handed back through confirmed settlement payments. */
   paidOut: Paisa
+  /** Money paid into the pool cash through confirmed settlement payments. */
+  paidIn: Paisa
   /** Cash still in the pool. Never negative; see shortBy. */
   left: Paisa
   /** How much pool spending exceeds deposits. 0 when the pool is fine. */
@@ -96,6 +98,7 @@ export function computeTrip(input: TripInput): TripTotals {
   let collected = 0
   let spent = 0
   let paidOut = 0
+  let paidIn = 0
   let totalShares = 0
   let holder = creatorId
 
@@ -154,11 +157,12 @@ export function computeTrip(input: TripInput): TripTotals {
     get(p.from).balance += p.amount
     get(p.to).balance -= p.amount
     if (p.from === POOL_ID) paidOut += p.amount
+    if (p.to === POOL_ID) paidIn += p.amount
   }
 
-  const cash = collected - spent - paidOut
+  const cash = collected - spent - paidOut + paidIn
   const pool: PoolTotals | null = poolEnabled
-    ? { collected, spent, paidOut, left: Math.max(0, cash), shortBy: Math.max(0, -cash), holder }
+    ? { collected, spent, paidOut, paidIn, left: Math.max(0, cash), shortBy: Math.max(0, -cash), holder }
     : null
 
   return { members, pool, totalShares }
