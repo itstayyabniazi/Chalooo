@@ -35,6 +35,7 @@ export function buildNewTrip(
       poolEnabled: input.poolEnabled,
       inviteCode: newInviteCode(),
       inviteRole: 'editor',
+      settleMode: 'direct',
       createdBy: mine.id,
       createdAt: at,
     },

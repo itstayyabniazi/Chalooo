@@ -5,12 +5,13 @@ import { AvatarStack } from '../../components/AvatarStack'
 import { Button } from '../../components/Button'
 import { Card, ListRow, SectionHeader } from '../../components/Card'
 import { BottomBar, ButtonBadge, Screen, ScreenHeader } from '../../components/Screen'
+import { SegmentedControl } from '../../components/SegmentedControl'
 import { PaymentTag } from '../../components/Tag'
 import { buildSettleRows, payerActor, type SettleRow } from '../../data/settleRows'
 import { useStore } from '../../data/storeContext'
 import { useTripView, type TripView } from '../../data/tripView'
 import { momentLabel, shortDate, toDay } from '../../lib/dates'
-import { formatRs, formatSigned, POOL_ID } from '../../lib/money'
+import { formatRs, formatSigned, POOL_ID, type SettleMode } from '../../lib/money'
 import NotFound from '../NotFound'
 import { PaySheet } from './PaySheet'
 import { SummaryTable } from './SummaryTable'
@@ -62,6 +63,7 @@ export default function SettleUp() {
       {rows.length > 0 ? (
         <section>
           <SectionHeader title="Payments" aside={`${done} of ${rows.length} done`} />
+          <SettleModeChoice view={view} />
           <Card>
             {rows.map((row) => (
               <PaymentRow
@@ -108,6 +110,45 @@ export default function SettleUp() {
   )
 }
 
+const modeWords: Record<SettleMode, string> = {
+  direct: 'Everyone pays back whoever paid for them. If two people paid for each other, only the difference changes hands.',
+  fewest: 'The fewest payments that settle everything. Everyone ends up with the same totals either way.',
+}
+
+/** How payments are planned. The owner can switch until someone has paid. */
+function SettleModeChoice({ view }: { view: TripView }) {
+  const { setSettleMode } = useStore()
+  const [error, setError] = useState<string | null>(null)
+  const mode: SettleMode = view.trip.settleMode ?? 'direct'
+  const isOwner = view.me?.role === 'owner'
+  const started = view.payments.some((p) => p.status !== 'pending')
+  return (
+    <div className="mb-3 flex flex-col gap-2">
+      {isOwner && !started && (
+        <SegmentedControl
+          label="How to settle"
+          value={mode}
+          onChange={async (next) => {
+            setError(null)
+            const result = await setSettleMode(view.trip.id, next)
+            if (!result.ok) setError(result.error)
+          }}
+          options={[
+            { value: 'direct', label: 'Pay back who paid' },
+            { value: 'fewest', label: 'Fewest payments' },
+          ]}
+        />
+      )}
+      <p className="mx-1 text-caption text-ink-subtle">{modeWords[mode]}</p>
+      {error && (
+        <p role="alert" className="mx-1 text-label text-negative">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** The big number at the top: what settling means for you. */
 function Headline({ view, rows }: { view: TripView; rows: SettleRow[] }) {
   const { me, totals } = view
@@ -117,6 +158,20 @@ function Headline({ view, rows }: { view: TripView; rows: SettleRow[] }) {
   const now = t.balance
   const mySent = rows.some((r) => r.status === 'sent' && r.from === me.id)
   const allDone = rows.length > 0 && rows.every((r) => r.status === 'received')
+  // Paying back who paid, you can owe some people and be owed by others.
+  const open = rows.filter((r) => r.status !== 'received')
+  const iOwe = open.filter((r) => r.from === me.id).reduce((s, r) => s + r.amount, 0)
+  const owedToMe = open.filter((r) => r.to === me.id).reduce((s, r) => s + r.amount, 0)
+  if (iOwe > 0 && owedToMe > 0) {
+    return (
+      <div className="flex flex-col gap-1 px-1 pt-1">
+        <span className="text-label text-ink-muted">{mySent ? 'Sent, waiting for confirmation' : 'Your part'}</span>
+        <span className="text-amount-hero tabular-nums">{formatRs(iOwe)}</span>
+        <span className="text-label text-negative">you pay to settle this trip</span>
+        <span className="text-label text-positive">and get {formatRs(owedToMe)} back</span>
+      </div>
+    )
+  }
 
   let label: string
   let amount: string

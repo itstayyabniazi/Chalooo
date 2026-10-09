@@ -40,6 +40,8 @@ beforeAll(async () => {
 
   const [{ id }] = await t.as<{ id: string }>(tayyab, `select public.create_trip('Swat Trip', true, 'Tayyab', array['Taha', 'Ahmed', 'Waiz']) as id`)
   tripId = id
+  // The design screens show the fewest-payments plan.
+  await t.as(tayyab, `select public.set_settle_mode($1, 'fewest')`, [tripId])
   const members = await t.as<{ id: string; name: string }>(tayyab, 'select id, name from members where trip_id = $1 and not is_pool', [tripId])
   for (const m of members) dbId[m.name.toLowerCase()] = m.id
 

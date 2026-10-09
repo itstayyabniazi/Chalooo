@@ -1,8 +1,8 @@
 // Rows on the Settle up screen: payments already received stay listed as done,
-// and whatever is still owed is re-planned with the minimum-payments algorithm.
+// and whatever is still owed is re-planned with the trip's settle mode.
 
-import { POOL_ID, settle, type Paisa, type PaymentStatus } from '../lib/money'
-import type { TripView } from './tripView'
+import { POOL_ID, settle, settleDirect, type Paisa, type PaymentStatus } from '../lib/money'
+import { toLedgerEntry, type TripView } from './tripView'
 import type { PaymentRecord } from './types'
 
 export interface SettleRow {
@@ -37,15 +37,21 @@ export function buildSettleRows(view: TripView): SettleRow[] {
   })
 
   // Keep the order of the original plan (before anyone paid), so rows don't jump around.
-  const planBalances = Object.fromEntries(
-    Object.entries(view.totals.members).map(([id, m]) => [id, id === POOL_ID ? poolPlanBalance(view) : m.paid - m.share]),
-  )
-  const planOrder = settle(planBalances).map((p) => pairKey(p.from, p.to))
+  const planOrder = originalPlan(view).map((p) => pairKey(p.from, p.to))
   const rank = (row: SettleRow) => {
     const i = planOrder.indexOf(pairKey(row.from, row.to))
     return i === -1 ? planOrder.length : i
   }
   return [...done, ...remaining].sort((a, b) => rank(a) - rank(b))
+}
+
+/** The plan as it was before anyone paid. */
+function originalPlan(view: TripView) {
+  if (view.trip.settleMode !== 'fewest') return settleDirect(view.entries.map(toLedgerEntry))
+  const planBalances = Object.fromEntries(
+    Object.entries(view.totals.members).map(([id, m]) => [id, id === POOL_ID ? poolPlanBalance(view) : m.paid - m.share]),
+  )
+  return settle(planBalances)
 }
 
 /** The pool's balance from entries alone: spent minus collected. */

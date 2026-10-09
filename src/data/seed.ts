@@ -57,6 +57,8 @@ const swat: Trip = {
   poolEnabled: sample.trip.pool_enabled,
   inviteCode: 'k7Fq9xLm2Rt8',
   inviteRole: 'editor',
+  // Drawn with fewest payments in the design screens.
+  settleMode: 'fewest',
   createdBy: 'tayyab',
   createdAt: '2026-09-22T18:00:00+05:00',
 }
@@ -161,6 +163,8 @@ const murree: Trip = {
   poolEnabled: false,
   inviteCode: 'Hs5bN2kLq9Ze',
   inviteRole: 'editor',
+  // Drawn with fewest payments in the design screens.
+  settleMode: 'fewest',
   createdBy: 'murree-tayyab',
   createdAt: '2026-07-10T09:00:00+05:00',
 }

@@ -245,6 +245,16 @@ describe('schema', () => {
     await expect(as('stranger', 'select public.claim_member($1, $2)', [code, ids.Ahmed])).rejects.toThrow(/doesn't work/)
   })
 
+  it('lets only the owner choose how to settle, until someone has paid', async () => {
+    const mode = async () => (await one<{ settle_mode: string }>('tayyab', 'select settle_mode from trips where id = $1', [tripId])).settle_mode
+    expect(await mode()).toBe('direct')
+    await expect(as('taha', `select public.set_settle_mode($1, 'fewest')`, [tripId])).rejects.toThrow(/Only the trip owner/)
+    await expect(as('tayyab', `select public.set_settle_mode($1, 'cheapest')`, [tripId])).rejects.toThrow(/Unknown way/)
+    // Payments have been sent and received earlier in this file, so it's locked now.
+    await expect(as('tayyab', `select public.set_settle_mode($1, 'fewest')`, [tripId])).rejects.toThrow(/already paid/)
+    expect(await mode()).toBe('direct')
+  })
+
   it('lets only the owner delete a trip, and everything goes with it', async () => {
     await expect(as('taha', 'delete from trips where id = $1 returning id', [tripId])).resolves.toEqual([])
     await as('tayyab', 'delete from trips where id = $1', [tripId])

@@ -16,7 +16,7 @@ even with patchy signal in the mountains.
 ![Vite](https://img.shields.io/badge/Vite-8-5250d8?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-5250d8?logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-5250d8?logo=supabase&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-190%20passing-08766f)
+![Tests](https://img.shields.io/badge/tests-196%20passing-08766f)
 ![PWA](https://img.shields.io/badge/PWA-works%20offline-5250d8)
 ![Vercel](https://img.shields.io/badge/live-Vercel-5250d8?logo=vercel&logoColor=white)
 
@@ -88,14 +88,14 @@ Here is the **Swat Trip**, the sample used in every design screen:
 
 The pool collected Rs 44,000 and spent Rs 38,200, so **Rs 5,800 is left**, and Ahmed is holding it. Every trip's balances always add up to exactly zero.
 
-Chalooo then works out the **fewest payments** that settle everything:
+With the **fewest payments** setting (which the sample trip uses), Chalooo settles everything in:
 
 1. Taha → Tayyab **Rs 6,617.50**
 2. Pool cash → Tayyab **Rs 5,800** *(Ahmed hands over the leftover pool cash)*
 3. Ahmed → Tayyab **Rs 2,135**
 4. Ahmed → Waiz **Rs 1,532.50**
 
-Four payments, and the trip is done.
+Four payments, and the trip is done. By default, trips use **pay back whoever paid** instead: each person pays the friends who actually covered them, and leftover pool cash goes back to whoever put in more than they used.
 
 ## Use cases
 
@@ -121,7 +121,8 @@ Four payments, and the trip is done.
 - **Smart categories.** Food, Stay, Transport, Petrol, Shopping and Snacks are guessed from the title ("Jeep to Mahodand" becomes Transport) and can be changed.
 
 ### Settling up
-- **Fewest payments.** A minimum-payments plan that includes the pool.
+- **Pay back whoever paid for you.** By default, each person pays the friends who actually covered them. If two people paid for each other, only the difference changes hands.
+- **Or the fewest payments.** The trip owner can switch to a minimum-payments plan instead. Both leave everyone with exactly the same totals.
 - **Pay now.** Shows the receiver's Easypaisa, mobile wallet and bank details, each with a Copy button, plus the exact amount to copy.
 - **Two-sided confirmation.** The payer taps *I've sent it*, and only the receiver can tap *Mark as received*. Only confirmed payments change balances, so there are no more "I sent it" disputes.
 - **Share summary.** Send the whole plan to the group through the phone's share menu.
@@ -214,7 +215,7 @@ All screenshots use the built-in sample data (the Swat Trip).
 - **Row Level Security on every table.** You can only read a trip if you have a member row in it, and viewers can read but never write.
 - **Server-side rules.** Creating trips, joining with a code, managing people, saving entries (split shares must add up), and moving payments between statuses all go through Postgres functions that check who is asking. Nobody, not even the owner, can edit members or trips directly.
 - **Payment accounts stay private.** Someone else can see your accounts only while they have an open payment to you.
-- **Tested for real.** 22 database tests run the actual SQL migrations in an in-process Postgres (PGlite), acting as the owner, an editor, a viewer, a stranger and an anonymous visitor.
+- **Tested for real.** 23 database tests run the actual SQL migrations in an in-process Postgres (PGlite), acting as the owner, an editor, a viewer, a stranger and an anonymous visitor.
 
 ### Offline sync
 - **An outbox on the phone.** Saves, edits, deletes and payment taps go into a queue in IndexedDB (via Dexie) and upload in order. What you see is the last server data with the queue replayed on top, using the same pure functions as everywhere else.

@@ -80,7 +80,11 @@ Every trip with the pool enabled has a hidden internal member, the **pool** (id 
 - `exact`: explicit amounts per member. Must add up to the total, or the save button explains the difference.
 - `shares`: weights (for example, someone counts as 2). Convert to paisa with the same leftover rule as equal splits.
 
-### Settlement algorithm (minimum payments)
+### Settlement: two modes (changed by Tayyab on 2026-10-10)
+
+Each trip has a `settle_mode`. **`direct` is the default** (Tayyab's choice after a real outing): everyone pays back whoever paid for them. For each expense, each person in the split owes the payer their share; each pair of people is then netted, so two people who covered each other only swap the difference. Pool money can't be traced to one payer, so the pool part is settled with the minimum-payments algorithm below (leftover pool cash goes back to whoever put in more than they used). The owner can switch a trip to `fewest` (the algorithm below) on Settle up until anyone has sent or received a payment. Both modes leave everyone with the same totals. Code: `settleDirect` and `settle` in `src/lib/money/settle.ts`; migration `0004_settle_mode.sql`. The sample Swat Trip and Murree weekend use `fewest` so they match the design screens.
+
+### Minimum payments algorithm (the `fewest` mode)
 
 1. Compute every balance, including the pool.
 2. Creditors = balance > 0, sorted by amount descending, then by member id. Debtors = balance < 0, sorted the same way by absolute amount.

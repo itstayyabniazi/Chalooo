@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { migrateAccount } from '../lib/accounts'
-import type { PaymentStatus } from '../lib/money'
+import type { PaymentStatus, SettleMode } from '../lib/money'
 import { buildNewTrip } from '../screens/trip/newTrip'
 import { STORAGE_KEY, VIEW_AS_KEY } from './devParams'
 import * as invites from './invites'
@@ -160,6 +160,8 @@ export function LocalStoreProvider({ children }: { children: ReactNode }) {
       setMemberRole: async (memberId: string, role: 'editor' | 'viewer') =>
         attempt((d) => ({ data: invites.setMemberRole(d, memberId, role, viewerId), value: undefined })),
       deleteTrip: async (tripId: string) => attempt((d) => ({ data: invites.deleteTrip(d, tripId, viewerId), value: undefined })),
+      setSettleMode: async (tripId: string, mode: SettleMode) =>
+        attempt((d) => ({ data: invites.setSettleMode(d, tripId, mode, viewerId), value: undefined })),
     }
   }, [data, me, viewerId, preferences, setPreferences, attempt, sync, markUnsynced])
 

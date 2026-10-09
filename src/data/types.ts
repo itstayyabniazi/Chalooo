@@ -2,7 +2,7 @@
 // switching from local sample data to Supabase (Step 6) doesn't touch screens.
 
 import type { Category } from '../lib/categories'
-import type { Paisa, PaymentStatus, Share, Split } from '../lib/money'
+import type { Paisa, PaymentStatus, SettleMode, Share, Split } from '../lib/money'
 
 export type Role = 'owner' | 'editor' | 'viewer'
 
@@ -18,6 +18,8 @@ export interface Trip {
   poolEnabled: boolean
   inviteCode: string
   inviteRole: 'editor' | 'viewer'
+  /** How Settle up plans payments; missing means 'direct'. See lib/money/settle.ts. */
+  settleMode?: SettleMode
   /** Member id of the creator; holds the pool cash until the first handover. */
   createdBy: string
   createdAt: string

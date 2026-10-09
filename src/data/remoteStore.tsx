@@ -8,7 +8,7 @@
 
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { PaymentStatus } from '../lib/money'
+import type { PaymentStatus, SettleMode } from '../lib/money'
 import * as phone from './offline/db'
 import { applyOutbox, classifyError, unsyncedEntryIds, type OutboxItem, type OutboxOp } from './offline/outbox'
 import { useOnline } from './offline/useOnline'
@@ -264,6 +264,7 @@ export function RemoteStoreProvider({ sb, session, children }: { sb: SupabaseCli
       addTripMember: (tripId: string, name: string) => run(() => api.addMember(sb, tripId, name)),
       setMemberRole: (memberId: string, role: 'editor' | 'viewer') => run(() => api.setMemberRole(sb, memberId, role)),
       deleteTrip: (tripId: string) => run(() => api.deleteTrip(sb, tripId)),
+      setSettleMode: (tripId: string, mode: SettleMode) => run(() => api.setSettleMode(sb, tripId, mode)),
     }
   }, [data, me, online, unsynced, syncedAt, notice, preferences, setPreferences, enqueue, run, sb, userId])
 

@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import { categories, type Category } from '../lib/categories'
-import { computeTrip, POOL_ID, settle, type LedgerEntry, type SettlementPayment, type TripTotals } from '../lib/money'
+import { computeTrip, POOL_ID, settle, settleDirect, type LedgerEntry, type SettlementPayment, type TripTotals } from '../lib/money'
 import type { AppData } from './seed'
 import { useStore } from './storeContext'
 import type { Entry, Member, PaymentRecord, Trip } from './types'
@@ -35,7 +35,7 @@ export interface TripView {
   /** The signed-in person's member row in this trip, if they have one. */
   me: Member | null
   nameOf: (memberId: string) => string
-  /** Minimum payments still needed, counting only payments already received. */
+  /** Payments still needed (by the trip's settle mode), counting only payments already received. */
   settlement: SettlementPayment[]
   /** Category with the most money spent, used as the trip's icon. */
   mainCategory: Category
@@ -50,11 +50,12 @@ export function buildTripView(data: AppData, tripId: string, userId: string): Tr
   const entries = data.entries.filter((e) => e.tripId === tripId && !e.deletedAt).sort(byWhenItHappened)
   const payments = data.payments.filter((p) => p.tripId === tripId)
 
+  const ledger = entries.map(toLedgerEntry)
   const totals = computeTrip({
     memberIds: members.map((m) => m.id),
     poolEnabled: trip.poolEnabled,
     creatorId: trip.createdBy,
-    entries: entries.map(toLedgerEntry),
+    entries: ledger,
     payments,
   })
 
@@ -79,7 +80,13 @@ export function buildTripView(data: AppData, tripId: string, userId: string): Tr
     totals,
     me: members.find((m) => m.userId === userId) ?? null,
     nameOf,
-    settlement: settle(balances),
+    settlement:
+      trip.settleMode === 'fewest'
+        ? settle(balances)
+        : settleDirect(
+            ledger,
+            payments.filter((p) => p.status === 'received'),
+          ),
     mainCategory: mainCategory in categories ? mainCategory : 'other',
     lastEntryDay: entries.at(-1)?.date ?? null,
   }

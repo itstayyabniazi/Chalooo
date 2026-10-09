@@ -13,6 +13,8 @@ export interface TripRow {
   pool_enabled: boolean
   invite_code: string
   invite_role: 'editor' | 'viewer'
+  /** Missing before migration 0004. */
+  settle_mode?: 'direct' | 'fewest'
   created_by: string | null
   created_at: string
 }
@@ -143,6 +145,7 @@ export function rowsToAppData(rows: RemoteRows): AppData {
     poolEnabled: t.pool_enabled,
     inviteCode: t.invite_code,
     inviteRole: t.invite_role,
+    settleMode: t.settle_mode ?? 'direct',
     createdBy: t.created_by ?? '',
     createdAt: iso(t.created_at),
     poolMemberId: poolByTrip.get(t.id) ?? null,
