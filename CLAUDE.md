@@ -2,9 +2,16 @@
 
 Chalooo is a group trip expense tracker for a group of friends (Tayyab, Taha, Ahmed, Waiz) who travel together and go to cafés. It replaces a manual "who paid what" calculation with an automatic ledger. Its one feature that other apps (Splitwise, Settle Up) lack is a **real shared pool**: friends deposit money up front, spend from it during the trip, and whatever is left is returned automatically when settling.
 
-The owner is Tayyab. He is comfortable with design and Figma but new to coding. He works on **Windows**.
+The owner is Tayyab. He is comfortable with design and Figma but new to coding. He dual-boots Windows and Linux; development sessions run on **Linux (Parrot OS)** with the project at `~/Projects/Chalooo`.
 
-This file was written at the end of the planning and design phase (done in a claude.ai chat). All decisions below are settled unless Tayyab changes them.
+This file was first written at the end of the planning and design phase (done in a claude.ai chat) and has been kept up to date since. All decisions below are settled unless Tayyab changes them; dated notes say when he did.
+
+## Current status (2026-10-19)
+
+- **Phase 1 is complete.** All ten build steps are done; the group used it for real at a hi-tea outing on 2026-10-10.
+- **Live:** https://chalooo-app.vercel.app (Vercel Hobby, auto-deploys from `main`). Repo: https://github.com/itstayyabniazi/Chalooo (private).
+- **Database:** Supabase project `ablupboecvbhizkqpyvj`; migrations **0001–0006 are applied**. A daily GitHub Actions job keeps it from pausing.
+- **Open questions for Tayyab:** which email the Profile "Send feedback" button should use (it opens a blank email); whether the Google sign-in app was switched from Testing to **In production** (publishing steps were given on 2026-10-1x); whether to build an Android APK (PWABuilder/Trusted Web Activity recommended over Capacitor).
 
 ---
 
@@ -16,6 +23,8 @@ This file was written at the end of the planning and design phase (done in a cla
 - When he needs to do something himself (create an account, copy a key, click a setting), give numbered steps with exact button names.
 - Secrets (Supabase keys, Google OAuth client secret) go in `.env.local`, never in committed code. Make sure `.env.local` is in `.gitignore`.
 - When a screen is finished, tell him which design file it matches so he can compare.
+- **Commit and push after every step.** On 2026-09-30 the old copy on the shared NTFS drive became unreadable and GitHub was the only good copy. Commits must use the author email `145628010+itstayyabniazi@users.noreply.github.com`, or Vercel blocks the deploy.
+- Node comes from nvm; non-interactive shells need `export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"`.
 
 ---
 
@@ -36,7 +45,7 @@ This file was written at the end of the planning and design phase (done in a cla
 
 It is a **PWA** (installable web app), not a Play Store app. No Android Studio. A native wrapper (Capacitor) is a possible later phase, not now.
 
-**Supabase free-plan note:** projects pause after 7 days without activity. Add a scheduled GitHub Actions workflow that pings the project every few days to keep it awake.
+**Supabase free-plan note:** projects pause after 7 days without activity. A GitHub Actions workflow writes a heartbeat (`keep_alive()`) every day to keep it awake; a read-only ping every 3 days turned out not to be enough.
 
 ---
 
@@ -125,13 +134,26 @@ payments          id, trip_id, from_member, to_member, amount, status ('pending'
 payment_accounts  id, user_id, kind ('easypaisa'|'wallet'|'bank'), account_title, number_or_iban,
                   bank_name (nullable; also a wallet's name when known, e.g. 'JazzCash'), is_primary
 activity_log      id, trip_id, entry_id, actor_user_id, action, before (jsonb), after (jsonb), created_at
+keep_alive        id (always 1), pinged_at, pings — the daily heartbeat; no one reads or writes it directly
 ```
+
+Migrations (each tested in PGlite by `supabase/schema.test.ts`, then pasted into the SQL Editor by Tayyab):
+
+| File | What it does |
+|---|---|
+| `0001_initial_schema.sql` | Tables, Row Level Security, helpers, and the RPCs for trips, joining, entries and payments |
+| `0002_realtime_and_fixes.sql` | Realtime publication; stable member order; `save_entry` keeps the phone's time |
+| `0003_owner_tools.sql` | Replaces the owner's direct table writes with `add_member`, `set_member_role`, `set_invite_role` |
+| `0004_settle_mode.sql` | Added a per-trip settle choice (removed again by 0005) |
+| `0005_pay_back_whoever_paid.sql` | Drops `settle_mode`; payments may go **into** the pool, received by the pool holder |
+| `0006_keep_alive.sql` | `keep_alive()` heartbeat, the only function anonymous callers can run |
+
 
 - Use a client-generated UUID for every entry, so entries created offline sync without duplicates.
 - **Row Level Security on every table.** A user can read and write a trip's data only if they have a `members` row for that trip with their `user_id`. Viewers can read but not write. Only the owner can change members, reset the invite link, or delete the trip.
-- `payment_accounts` are visible to a trip member only when a pending or sent payment exists from them to the account owner.
+- `payment_accounts` are visible to a trip member only when a pending or sent payment exists from them to the account owner (for a payment into the pool, to the pool holder).
 - Payment account types (changed by Tayyab on 2026-09-29): **Easypaisa**, **Other wallet** (wallet name + account title + mobile number; the wallet name is stored in `bank_name`) and **Bank** (bank name + account number of at least 13 digits, no IBAN).
-- Joining a trip goes through a server-side function (Postgres RPC or Supabase Edge Function) that validates the invite code, because the joining user is not a member yet and RLS would block them.
+- Joining a trip goes through server-side functions (`join_preview`, `claim_member`, `join_as_new`) that validate the invite code, because the joining user is not a member yet and RLS would block them. Nobody, not even the owner, writes `members` or `trips` directly; everything goes through RPCs (deleting a trip is the one direct write, owner only).
 - Every edit and delete writes an `activity_log` row. The expense details screen shows this history ("Taha changed the amount from Rs 3,200 to Rs 3,270").
 
 ---
@@ -146,7 +168,7 @@ activity_log      id, trip_id, entry_id, actor_user_id, action, before (jsonb), 
 - Roles: **owner** (manage members, reset link, delete trip), **editor** (add and edit entries, the default for joiners), **viewer** (read only).
 - Friends who never join still appear in the ledger; others add entries for them.
 - If Google sign-in fails inside an in-app browser (Instagram and similar), show an "Open in Chrome" prompt.
-- **Google OAuth status (set up 2026-09-29):** Google Cloud project `Chalooo`, app in **Testing** mode. Only emails on the Audience → Test users list can sign in (max 100). Publishing needs a home page, privacy policy link and verified domain, so it waits until after the Vercel deploy (Step 9). Do not upload the logo to Google before then: a logo forces app verification. At Step 9, add the Vercel URL to the OAuth client's JavaScript origins and to Supabase → Authentication → URL Configuration.
+- **Google OAuth status:** Google Cloud project `Chalooo`. Set up 2026-09-29 in **Testing** mode (only Audience → Test users can sign in, max 100). At Step 9 the live URL was added to the OAuth client's JavaScript origins and to Supabase → Authentication → URL Configuration (Site URL `https://chalooo-app.vercel.app`, redirects `https://chalooo-app.vercel.app/**` and `http://localhost:5173/**`). To open sign-in to anyone, Tayyab was given steps to fill in Branding (home page, `/privacy` as the privacy policy, authorized domains `chalooo-app.vercel.app` and `ablupboecvbhizkqpyvj.supabase.co`, **no logo**) and click Audience → **Publish app**; ask him whether it now says In production. Only `openid`, `email` and `profile` are used, so no Google review should be needed. **Never upload a logo**: it forces verification.
 - Supabase keys: the URL and **publishable** key live in `.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`). Never use or ask for the secret key in the app.
 - The database is defined in `supabase/migrations/`. Tayyab runs new migrations by pasting them into the Supabase SQL Editor. `supabase/schema.test.ts` runs them in PGlite first.
 
@@ -217,6 +239,42 @@ Settle up is one route; which view appears depends on whether the signed-in user
 
 ---
 
+## Project structure
+
+```
+CLAUDE.md, README.md        This file; the public overview with screenshots
+design/                     Approved design: tokens.json, 21 reference screens, sample-trip.json, logo/
+docs/                       README banner and screenshots (made by scripts/)
+scripts/
+  build-tokens.mjs          design/tokens.json → src/styles/tokens.css (runs before dev and build)
+  screenshots.mjs           README screenshots from the sample-data app on port 5174
+  banner.mjs, app-icons.mjs README banner; installed-app icons in public/icons/
+public/                     favicon.svg, icons/ (installed app)
+supabase/
+  migrations/               0001–0006, see the table above
+  testDb.ts                 PGlite with a stand-in for Supabase auth
+  schema.test.ts            Security rules and RPCs, acting as owner, editor, viewer, stranger, anonymous
+  remote-mapping.test.ts    The Swat Trip through the real database and back
+src/
+  lib/money/                paisa.ts, split.ts, ledger.ts (balances, pool), settle.ts (settleDirect) + tests
+  lib/                      dates, categories, entry wording, edit history, accounts, invite codes
+  data/
+    storeContext.ts         The Store interface every screen uses
+    store.tsx               Picks Supabase (signed in) or sample data (no keys)
+    localStore.tsx, seed.ts Sample data in the browser (?as=name, ?reset=1)
+    remoteStore.tsx         Supabase, Realtime, offline outbox
+    remote/                 api.ts (every Supabase call), mapping.ts (rows ↔ app data)
+    offline/                outbox.ts (queue + replay), db.ts (Dexie), useOnline.ts
+    tripView.ts             Everything a screen needs about one trip
+    settleRows.ts           Settle up rows, payer/receiver actors
+    ops.ts, invites.ts      Pure data changes; invite rules for sample mode
+  auth/                     Google sign-in, sign-in gate, return-to-page, in-app browser prompt
+  components/               Button, Chip, Avatar, PoolCard, Sheet, rows, tags, OfflineBanner…
+  screens/                  Home, TripDashboard, entry/, settle/, pool/, activity/, invite/, profile/, trip/
+.github/workflows/          keep-supabase-awake.yml (daily heartbeat)
+vercel.json, vite.config.ts Hosting rules; Vite + Tailwind + PWA
+```
+
 ## Phase 1 build order
 
 Work through these in order. Stop after each step, run the app, and let Tayyab check it.
@@ -230,7 +288,7 @@ Work through these in order. Stop after each step, run the app, and let Tayyab c
 7. **Invites:** invite link, join flow, name claiming, roles, reset link. (Done 2026-09-30: joining runs through server functions; migration `0003_owner_tools.sql` replaces the owner's direct table writes with `add_member`, `set_member_role` and `set_invite_role`. The owner manages people and deletes the trip from the Invite sheet. The page someone signs in from is remembered, so invite links survive the Google round trip.)
 8. **Offline:** PWA install, Dexie queue, Waiting to sync states, sync on reconnect. (Done 2026-09-30: `src/data/offline/`. Entry saves, deletes and payment taps go to a Dexie outbox and upload in order; the screen shows server data with the outbox replayed on top. The last server data is cached in Dexie so the app opens offline. Icons come from `scripts/app-icons.mjs`. The dashboard keeps the pool card and balances while offline instead of design 11's reduced layout. Service workers only run in the production build, not `npm run dev`.)
 9. **Deploy:** Vercel, environment variables, Supabase keep-alive workflow. (Done 2026-09-30: live at **https://chalooo-app.vercel.app** — Vercel team `tn-oor`, project `chalooo`, Hobby plan, auto-deploys on every push to `main`. `chalooo.vercel.app` belongs to someone else. Vercel Hobby blocks commits it can't link to Tayyab's GitHub account, so this repo commits as `145628010+itstayyabniazi@users.noreply.github.com`. The keep-alive workflow `.github/workflows/keep-supabase-awake.yml` uses repo secrets `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. On 2026-10-19 Supabase warned of inactivity even though the read-only ping ran every 3 days, so it now runs daily and calls `keep_alive()` (migration `0006_keep_alive.sql`), which writes a heartbeat row; it's the only function anonymous callers can run.)
-10. **Test with the real group** on a café outing before the next trip.
+10. **Test with the real group** on a café outing before the next trip. (Done 2026-10-10: eight friends signed in, joined and split a hi-tea outing. Their feedback replaced minimum payments with "pay back whoever paid"; see Settlement.)
 
 ## Not in Phase 1
 

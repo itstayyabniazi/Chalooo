@@ -308,23 +308,26 @@ Chalooo runs on free plans: Vercel Hobby and Supabase Free.
 ## Project structure
 
 ```
-design/                 Approved design: tokens, 21 reference screens, sample trip, logo
-docs/                   README banner and screenshots
-scripts/                Token builder, screenshots, banner and app icons
-public/icons/           Installed-app icons
-.github/workflows/      Supabase keep-alive
+design/                     Approved design: tokens, 21 reference screens, sample trip, logo
+docs/                       README banner and screenshots
+scripts/                    Token builder, screenshots, banner and app icons
+public/                     Favicon and installed-app icons
 supabase/
-  migrations/           Database schema, security rules and server functions
-  *.test.ts             Real-Postgres tests (PGlite)
+  migrations/               0001–0006: schema, security rules, server functions, keep-alive
+  testDb.ts                 In-process Postgres (PGlite) with a stand-in for Supabase auth
+  *.test.ts                 Security rules and the sample trip through the real database
 src/
-  lib/money/            Paisa, formatting, splits, ledger, settlement (the core)
-  lib/                  Dates, categories, entry wording, history, invite codes
-  data/                 App data store (sample data or Supabase), trip views, invites
-  data/remote/          Supabase reads and writes, row mapping
-  data/offline/         Outbox, phone storage (Dexie), online status
-  components/           Button, Chip, Avatar, PoolCard, Sheet, rows, amounts…
-  screens/              Home, dashboard, entry sheet, settle up, pool, activity, …
-  auth/                 Google sign-in, in-app browser detection
+  lib/money/                Paisa, splits, ledger and pool, settlement (the core)
+  lib/                      Dates, categories, entry wording, edit history, accounts, invite codes
+  data/                     The store every screen uses: sample data or Supabase, trip views, settle rows
+  data/remote/              Every Supabase call, and row ↔ app data mapping
+  data/offline/             Outbox, phone storage (Dexie), online status
+  auth/                     Google sign-in, return to the invite after sign-in, in-app browser prompt
+  components/               Button, Chip, Avatar, PoolCard, Sheet, rows, tags, offline banner…
+  screens/                  Home, dashboard, entries, settle up, pool, activity, invites, profile, new trip
+.github/workflows/          Daily Supabase keep-alive
+vercel.json                 Hosting rules (every page served by the app)
+CLAUDE.md                   Decisions and project notes for Claude Code
 ```
 
 ## Roadmap
@@ -338,9 +341,9 @@ src/
 - [x] **7. Invites on the server:** join, claim a name, roles, owner tools, all checked by the database
 - [x] **8. Offline:** installable PWA, entries queued on the phone, sync on reconnect
 - [x] **9. Deploy:** live at [chalooo-app.vercel.app](https://chalooo-app.vercel.app), plus a keep-alive for the free Supabase plan
-- [ ] **10. Real-world test** with the group on a café outing
+- [x] **10. Real-world test:** eight friends used it for a hi-tea outing, which led to "pay back whoever paid"
 
-**Later:** dark mode, receipt photos, push notifications, multi-currency, CSV export.
+**Later:** an Android app (APK), dark mode, receipt photos, push notifications, multi-currency, CSV export.
 
 ---
 
