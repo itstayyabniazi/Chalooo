@@ -1,5 +1,6 @@
 # Supabase's free plan pauses a project after 7 days without activity.
-# This asks the database one tiny question every 3 days so that never happens.
+# Every day this writes a heartbeat (supabase/migrations/0006_keep_alive.sql)
+# and makes a normal read, so the project always looks active.
 # Needs two repository secrets: SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY
 # (the same public values as in .env.local).
 
@@ -7,23 +8,32 @@ name: Keep Supabase awake
 
 on:
   schedule:
-    - cron: '17 3 */3 * *' # 03:17 UTC every third day (08:17 in Pakistan)
+    - cron: '17 3 * * *' # every day at 03:17 UTC (08:17 in Pakistan)
   workflow_dispatch: # a "Run workflow" button on GitHub, for testing
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
     steps:
-      - name: Ask the database for one row
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      - name: Write the heartbeat
         run: |
-          # Row Level Security returns nothing to an anonymous caller, but the
-          # query still reaches Postgres, which counts as activity.
+          response=$(curl -sS -w '\n%{http_code}' -X POST \
+            "$SUPABASE_URL/rest/v1/rpc/keep_alive" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          status=$(echo "$response" | tail -n1)
+          echo "Heartbeat: $(echo "$response" | head -n1) (HTTP $status)"
+          test "$status" = 200
+
+      - name: Read from the database too
+        run: |
           status=$(curl -sS -o /dev/null -w '%{http_code}' \
             "$SUPABASE_URL/rest/v1/trips?select=id&limit=1" \
             -H "apikey: $SUPABASE_PUBLISHABLE_KEY")
-          echo "Supabase answered $status"
+          echo "Read: HTTP $status"
           test "$status" = 200

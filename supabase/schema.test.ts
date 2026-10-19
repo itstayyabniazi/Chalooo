@@ -86,8 +86,18 @@ describe('schema', () => {
     await expect(as('stranger', `insert into members (trip_id, name) values ($1, 'Me')`, [tripId])).rejects.toThrow(/row-level security/)
   })
 
-  it('lets anonymous visitors call nothing', async () => {
+  it('lets anonymous visitors call nothing but the keep-alive heartbeat', async () => {
     await expect(as(null, `select public.join_preview($1)`, [code])).rejects.toThrow(/permission denied/)
+
+    // The daily GitHub Actions job: a real write, so Supabase sees activity.
+    await as(null, 'select public.keep_alive()')
+    await as(null, 'select public.keep_alive()')
+    const beat = await t.db.query<{ pings: number }>('select pings::int from keep_alive')
+    expect(beat.rows).toEqual([{ pings: 2 }])
+    // The table itself stays closed to everyone.
+    expect(await as(null, 'select * from keep_alive')).toEqual([])
+    expect(await as('tayyab', 'select * from keep_alive')).toEqual([])
+    await expect(as(null, 'insert into keep_alive (id) values (1)')).rejects.toThrow(/row-level security|duplicate/)
   })
 
   it('shows the join page to a non-member, and lets them claim a free name', async () => {

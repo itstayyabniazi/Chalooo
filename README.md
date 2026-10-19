@@ -253,7 +253,7 @@ All screenshots use the built-in sample data (the Swat Trip).
 | Tests | Vitest, plus PGlite for real-Postgres database tests |
 | Icons and type | Phosphor Icons (Light) and Geist |
 | Hosting | Vercel (Hobby), deployed on every push to `main` |
-| Keep-alive | A GitHub Actions job pings Supabase every 3 days, so the free project never pauses |
+| Keep-alive | A daily GitHub Actions job writes a heartbeat to the database, so the free Supabase project never pauses |
 
 ## Getting started
 
@@ -301,7 +301,7 @@ Chalooo runs on free plans: Vercel Hobby and Supabase Free.
 1. **Vercel:** import the GitHub repo as a new project (it detects Vite from [`vercel.json`](vercel.json)). Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` under *Environment Variables*, then deploy.
 2. **Supabase:** under *Authentication → URL Configuration*, set the Site URL to your Vercel address and add `https://<your-app>.vercel.app/**` to the redirect URLs.
 3. **Google Cloud:** add the same address to the OAuth client's *Authorized JavaScript origins*.
-4. **Keep-alive:** add the repository secrets `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The workflow in [`.github/workflows/`](.github/workflows) then runs every 3 days, and can be started by hand from the *Actions* tab.
+4. **Keep-alive:** add the repository secrets `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The workflow in [`.github/workflows/`](.github/workflows) then runs every day, calling the `keep_alive()` heartbeat from migration 0006, and can be started by hand from the *Actions* tab.
 
 > On Vercel's Hobby plan with a private repo, commits must be authored by the account owner's GitHub identity, or the deployment is blocked.
 
